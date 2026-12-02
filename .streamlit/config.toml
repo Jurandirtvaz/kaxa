@@ -1,0 +1,10 @@
+[server]
+runOnSave = true
+
+[client]
+# Navegação é definida em app.py com st.navigation
+showSidebarNavigation = false
+
+[theme]
+base = "light"
+primaryColor = "#1f6feb"
