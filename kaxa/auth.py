@@ -51,7 +51,7 @@ def exigir_login() -> Identidade:
 
 
 def entrar() -> None:
-    st.login("google")
+    st.login()  # provedor único: lê a seção [auth] plana do secrets.toml
 
 
 def sair() -> None:
