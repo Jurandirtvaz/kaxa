@@ -1,12 +1,14 @@
 import streamlit as st
 
-from kaxa.db import consultar_um
+from kaxa import auth
 
 st.set_page_config(page_title="Kaxa", page_icon="🛒", layout="wide")
-st.title("Kaxa")
 
-try:
-    info = consultar_um("SELECT current_database() AS banco, now() AS agora")
-    st.success(f"Conectado ao banco **{info['banco']}** — {info['agora']:%d/%m/%Y %H:%M:%S}")
-except Exception as erro:
-    st.error(f"Falha na conexão: {erro}")
+# Visitante só enxerga a página de entrada: as internas nem entram na navegação.
+# Cada página interna ainda chama auth.exigir_login() por segurança.
+if auth.identidade() is None:
+    paginas = [st.Page("paginas/entrada.py", title="Entrada", default=True)]
+else:
+    paginas = [st.Page("paginas/identificacao.py", title="Identificação", default=True)]
+
+st.navigation(paginas).run()

@@ -7,10 +7,11 @@ Escopo completo: [Kaxa-Escopo.md](Kaxa-Escopo.md). Guias por etapa: `01-modelage
 ## Estrutura
 
 ```
-app.py              ponto de entrada (login + navegação)
+app.py              ponto de entrada (navegação conforme o login)
 kaxa/
   db.py             conexão e transações com o PostgreSQL
-  auth.py           usuário logado, perfis e bloqueio de páginas
+  auth.py           identidade Google, sessão e guard exigir_login()
+  ui.py             componentes de interface compartilhados
   repositories/     SQL puro, um módulo por agregado
   services/         regras de negócio (compra, venda, caixa...)
 paginas/            telas Streamlit (só interface, chamam services)
@@ -36,3 +37,18 @@ streamlit run app.py
 ## Migrações
 
 Cada mudança de schema é um novo arquivo em `migrations/` com número sequencial. Arquivos já aplicados não são editados. `scripts/migrate.py` registra o que foi aplicado na tabela `schema_migrations`.
+
+## Login com Google
+
+Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Google; contas com e-mail não verificado são recusadas. Visitante só vê a página de entrada, e cada página interna chama `auth.exigir_login()`.
+
+**Configurar o Google Cloud**
+
+1. [Google Cloud Console](https://console.cloud.google.com) > APIs e serviços > Tela de consentimento OAuth: tipo *Externo*; em modo *Teste*, adicione os e-mails de avaliação como usuários de teste.
+2. Credenciais > Criar credenciais > ID do cliente OAuth > *Aplicativo da Web*.
+3. URIs de redirecionamento autorizados:
+   - local: `http://localhost:8501/oauth2callback`
+   - hospedado: `https://SEU-APP.streamlit.app/oauth2callback`
+4. Copie `client_id` e `client_secret` para a seção `[auth]` de `.streamlit/secrets.toml` (local) ou de *App settings > Secrets* (Streamlit Community Cloud). `redirect_uri` deve ser igual ao URI cadastrado; gere `cookie_secret` com `python -c "import secrets; print(secrets.token_hex(32))"`.
+
+**Testes automatizados:** `python -m pytest`. O fluxo real com o Google (entrar, sair, cancelar) é validado à mão: a tela só abre autenticada após o consentimento; cancelar devolve à entrada com o botão disponível para nova tentativa.
