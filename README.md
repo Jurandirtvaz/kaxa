@@ -51,4 +51,6 @@ Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Go
    - hospedado: `https://SEU-APP.streamlit.app/oauth2callback`
 4. Copie `client_id` e `client_secret` para a seção `[auth]` de `.streamlit/secrets.toml` (local) ou de *App settings > Secrets* (Streamlit Community Cloud). `redirect_uri` deve ser igual ao URI cadastrado; gere `cookie_secret` com `python -c "import secrets; print(secrets.token_hex(32))"`.
 
-**Testes automatizados:** `python -m pytest`. O fluxo real com o Google (entrar, sair, cancelar) é validado à mão: a tela só abre autenticada após o consentimento; cancelar devolve à entrada com o botão disponível para nova tentativa.
+**Cancelamento e falha:** se a pessoa cancela na tela do Google (`access_denied`) ou a troca de token falha, o Streamlit volta para `/` sem criar sessão e registra o erro no log do servidor. O visitante cai na entrada, onde o botão *Entrar com Google* permite tentar de novo.
+
+**Testes automatizados:** `python -m pytest`. O fluxo real com o Google é validado à mão: entrar abre a tela de identificação; *Sair* volta à entrada; cancelar na tela do Google volta à entrada com o botão disponível.
