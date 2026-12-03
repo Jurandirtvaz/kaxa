@@ -1,0 +1,20 @@
+"""Componentes de interface compartilhados entre páginas."""
+import streamlit as st
+
+from kaxa import auth
+
+
+def mostrar_entrada(conta_invalida: bool = False) -> None:
+    st.title("Kaxa")
+    st.caption("ERP com ponto de venda")
+
+    if conta_invalida:
+        st.error(
+            "Esta conta Google não pôde ser identificada (e-mail ausente ou não verificado). "
+            "Saia e entre com outra conta."
+        )
+        st.button("Sair", on_click=auth.sair)
+        return
+
+    st.button("Entrar com Google", type="primary", on_click=auth.entrar)
+    st.caption("Cancelou ou o login falhou? Clique em **Entrar com Google** para tentar de novo.")
