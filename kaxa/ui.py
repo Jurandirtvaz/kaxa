@@ -34,3 +34,22 @@ def mostrar_acesso_negado(ident, motivo: str, com_titulo: bool = True) -> None:
     st.error(motivo)
     st.caption(f"Conta: {ident.email}")
     st.button("Sair", on_click=auth.sair, key="sair_negado")
+
+
+def executar(acao, *args, sucesso: str) -> None:
+    """Roda uma ação de serviço. Erro de regra aparece na tela; sucesso recarrega a página com aviso."""
+    from kaxa.erros import AcessoNegado, RegraDeNegocio
+
+    try:
+        acao(*args)
+    except (RegraDeNegocio, AcessoNegado) as erro:
+        st.error(str(erro))
+        return
+    st.session_state["_aviso"] = sucesso
+    st.rerun()
+
+
+def mostrar_aviso() -> None:
+    aviso = st.session_state.pop("_aviso", None)
+    if aviso:
+        st.success(aviso)
