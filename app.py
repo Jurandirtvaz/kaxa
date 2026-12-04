@@ -1,14 +1,32 @@
+import psycopg
 import streamlit as st
 
 from kaxa import auth
+from kaxa.erros import AcessoNegado
+from kaxa.permissoes import Funcao, perfil_pode
 
 st.set_page_config(page_title="Kaxa", page_icon="🛒", layout="wide")
 
-# Visitante só enxerga a página de entrada: as internas nem entram na navegação.
-# Cada página interna ainda chama auth.exigir_login() por segurança.
-if auth.identidade() is None:
+# Navegação montada a cada execução a partir do cadastro no banco. Páginas fora da lista
+# não são alcançáveis por URL; mesmo assim cada página chama auth.exigir_acesso().
+ident = auth.identidade()
+usuario = None
+if ident is not None:
+    try:
+        usuario = auth.usuario_atual()
+    except AcessoNegado:
+        usuario = None  # e-mail vinculado a outra conta Google
+    except psycopg.Error as erro:
+        st.error(f"Banco indisponível: {erro}")
+        st.stop()
+
+if ident is None:
     paginas = [st.Page("paginas/entrada.py", title="Entrada", default=True)]
+elif usuario is None or not usuario.ativo:
+    paginas = [st.Page("paginas/acesso_negado.py", title="Acesso negado", default=True)]
 else:
     paginas = [st.Page("paginas/identificacao.py", title="Identificação", default=True)]
+    if perfil_pode(usuario.perfil, Funcao.USUARIOS):
+        paginas.append(st.Page("paginas/usuarios.py", title="Usuários"))
 
 st.navigation(paginas).run()
