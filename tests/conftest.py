@@ -2,6 +2,7 @@
 em .streamlit/secrets.toml, aplica as migrações nele e o remove no fim. Os dados reais
 (schema public) nunca são tocados. Sem banco acessível, os testes que o usam são pulados.
 """
+import os
 import tomllib
 import uuid
 from contextlib import contextmanager
@@ -17,8 +18,11 @@ RAIZ = Path(__file__).resolve().parent.parent
 @pytest.fixture(scope="session")
 def schema_teste():
     try:
-        with open(RAIZ / ".streamlit" / "secrets.toml", "rb") as f:
-            url = tomllib.load(f)["database"]["url"]
+        # KAXA_TEST_DATABASE_URL permite rodar contra um PostgreSQL local, bem mais rápido.
+        url = os.environ.get("KAXA_TEST_DATABASE_URL")
+        if not url:
+            with open(RAIZ / ".streamlit" / "secrets.toml", "rb") as f:
+                url = tomllib.load(f)["database"]["url"]
         conn = psycopg.connect(url, autocommit=True, prepare_threshold=None, connect_timeout=10)
     except Exception as erro:
         pytest.skip(f"Banco indisponível: {erro}")
@@ -36,7 +40,7 @@ def schema_teste():
 
 @pytest.fixture
 def banco(schema_teste, monkeypatch):
-    """Aponta kaxa.db.transacao para o schema temporário e começa cada teste sem usuários."""
+    """Aponta kaxa.db.transacao para o schema temporário e começa cada teste sem dados."""
     nome, url = schema_teste
 
     @contextmanager
@@ -49,5 +53,5 @@ def banco(schema_teste, monkeypatch):
 
     monkeypatch.setattr(db, "transacao", transacao)
     with transacao() as conn:
-        conn.execute("TRUNCATE usuario RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE usuario, categoria, produto, fornecedor, cliente RESTART IDENTITY CASCADE")
     return transacao

@@ -13,6 +13,7 @@ kaxa/
   auth.py           identidade Google, sessão e guards (exigir_login, exigir_acesso)
   permissoes.py     matriz de acesso por perfil e exigir() para serviços
   erros.py          AcessoNegado e RegraDeNegocio
+  validacao.py      normalização de SKU, preço, documento, e-mail e busca
   ui.py             componentes de interface compartilhados
   repositories/     SQL puro, um módulo por agregado
   services/         regras de negócio (compra, venda, caixa...)
@@ -62,3 +63,9 @@ Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Go
 Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/permissoes.md](docs/permissoes.md), com o provisionamento do primeiro gestor e das contas de avaliação. Depois do login, conta sem cadastro ativo é negada; cada página e cada serviço validam o perfil no banco antes de agir.
 
 **Testes com banco:** `python -m pytest` cria um schema temporário no banco do `secrets.toml`, aplica as migrações nele e o remove no fim, sem tocar nos dados reais. Sem banco acessível, esses testes são pulados.
+
+## Cadastros
+
+Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). Os serviços `produtos.buscar_para_venda` e `parceiros.buscar_clientes_para_venda` são a consulta que o PDV vai usar: só registros ativos e só os campos necessários ao balcão.
+
+**Testes mais rápidos:** com um PostgreSQL local, defina `KAXA_TEST_DATABASE_URL` (por exemplo `postgresql://postgres:senha@localhost:5432/postgres`). Sem ela, os testes usam o banco do `secrets.toml` em schema temporário.
