@@ -296,7 +296,7 @@ erDiagram
 
 | Tabela | Restrição | Motivo |
 | --- | --- | --- |
-| usuario | `email` UNIQUE; CHECK `perfil`, `status` | Uma conta por e-mail Google. |
+| usuario | `email` UNIQUE e CHECK `email = lower(btrim(email))`; `google_sub` UNIQUE; CHECK `perfil`, `status`, `nome` | Uma conta por e-mail Google; e-mail sempre normalizado; `sub` identifica a conta depois do primeiro login. |
 | produto | `sku` UNIQUE; `codigo_barras` UNIQUE (NULL permitido); CHECK `preco_venda > 0`, `estoque_minimo >= 0` | RF02. |
 | estoque_saldo | PK (`produto_id`, `local_id`); CHECK `quantidade >= 0` | Impede estoque negativo mesmo com vendas concorrentes. |
 | estoque_movimento | CHECK `quantidade <> 0`; CHECK `num_nonnulls(compra_id, venda_id, venda_cancelamento_id, inventario_id) = 1`; CHECK `tipo <> 'ajuste_inventario' OR motivo IS NOT NULL` | Todo movimento tem exatamente uma origem; ajuste exige motivo. |

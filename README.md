@@ -10,7 +10,9 @@ Escopo completo: [Kaxa-Escopo.md](Kaxa-Escopo.md). Guias por etapa: `01-modelage
 app.py              ponto de entrada (navegação conforme o login)
 kaxa/
   db.py             conexão e transações com o PostgreSQL
-  auth.py           identidade Google, sessão e guard exigir_login()
+  auth.py           identidade Google, sessão e guards (exigir_login, exigir_acesso)
+  permissoes.py     matriz de acesso por perfil e exigir() para serviços
+  erros.py          AcessoNegado e RegraDeNegocio
   ui.py             componentes de interface compartilhados
   repositories/     SQL puro, um módulo por agregado
   services/         regras de negócio (compra, venda, caixa...)
@@ -54,3 +56,9 @@ Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Go
 **Cancelamento e falha:** se a pessoa cancela na tela do Google (`access_denied`) ou a troca de token falha, o Streamlit volta para `/` sem criar sessão e registra o erro no log do servidor. O visitante cai na entrada, onde o botão *Entrar com Google* permite tentar de novo.
 
 **Testes automatizados:** `python -m pytest`. O fluxo real com o Google é validado à mão: entrar abre a tela de identificação; *Sair* volta à entrada; cancelar na tela do Google volta à entrada com o botão disponível.
+
+## Usuários e permissões
+
+Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/permissoes.md](docs/permissoes.md), com o provisionamento do primeiro gestor e das contas de avaliação. Depois do login, conta sem cadastro ativo é negada; cada página e cada serviço validam o perfil no banco antes de agir.
+
+**Testes com banco:** `python -m pytest` cria um schema temporário no banco do `secrets.toml`, aplica as migrações nele e o remove no fim, sem tocar nos dados reais. Sem banco acessível, esses testes são pulados.
