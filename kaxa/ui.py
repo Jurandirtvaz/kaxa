@@ -18,3 +18,19 @@ def mostrar_entrada(conta_invalida: bool = False) -> None:
 
     st.button("Entrar com Google", type="primary", on_click=auth.entrar)
     st.caption("Cancelou ou o login falhou? Clique em **Entrar com Google** para tentar de novo.")
+
+
+def motivo_status(status: str) -> str:
+    if status == "pendente":
+        return "Seu cadastro aguarda aprovação de um gestor."
+    if status == "inativo":
+        return "Seu acesso foi desativado. Procure um gestor."
+    return "Seu acesso não está ativo."
+
+
+def mostrar_acesso_negado(ident, motivo: str, com_titulo: bool = True) -> None:
+    if com_titulo:
+        st.title("Acesso negado")
+    st.error(motivo)
+    st.caption(f"Conta: {ident.email}")
+    st.button("Sair", on_click=auth.sair, key="sair_negado")
