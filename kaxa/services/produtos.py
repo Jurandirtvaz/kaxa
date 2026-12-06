@@ -1,4 +1,6 @@
-"""Cadastro de produtos (gestor) e consulta do balcão (gestor e operador)."""
+"""Cadastro de produtos (gestor) e consulta do balcão (gestor e operador).
+
+O código não é informado: o banco o gera em sequência crescente e ele nunca muda."""
 from decimal import Decimal
 
 from kaxa import db, permissoes, validacao
@@ -9,18 +11,16 @@ from kaxa.repositories import produtos as repo
 from kaxa.services._erros_db import traduzir
 
 _DUPLICADO = {
-    "produto_sku_uk": "Já existe um produto com este SKU.",
     "produto_codigo_barras_uk": "Já existe um produto com este código de barras.",
 }
 _VINCULO = "O produto tem histórico vinculado (estoque, compras ou vendas). Inative-o em vez de remover."
 
 
-def _dados(categoria_id: int, sku, codigo_barras, nome, preco_venda, estoque_minimo) -> dict:
+def _dados(categoria_id: int, codigo_barras, nome, preco_venda, estoque_minimo) -> dict:
     return {
         "categoria_id": categoria_id,
-        "sku": validacao.sku(sku),
         "codigo_barras": validacao.codigo_barras(codigo_barras),
-        "nome": validacao.texto_obrigatorio(nome, "o nome do produto", 120),
+        "nome": validacao.nome(nome, "o nome do produto", 120),
         "preco_venda": validacao.dinheiro(preco_venda, "o preço de venda"),
         "estoque_minimo": validacao.inteiro_nao_negativo(estoque_minimo, "o estoque mínimo"),
     }
@@ -47,17 +47,24 @@ def listar(ator_id: int, busca: str = "", incluir_inativos: bool = True) -> list
         return repo.listar(conn, busca, incluir_inativos)
 
 
-def criar(ator_id: int, categoria_id: int, sku, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
-    dados = _dados(categoria_id, sku, codigo_barras, nome, preco_venda, estoque_minimo)
+def proximo_codigo(ator_id: int) -> int:
+    """Código previsto para o próximo cadastro, para a tela mostrar. O número definitivo vem do INSERT."""
+    with db.transacao() as conn:
+        permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
+        return repo.proximo_codigo(conn)
+
+
+def criar(ator_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
+    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo)
     with db.transacao() as conn, traduzir(_DUPLICADO):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         _categoria_ativa(conn, categoria_id)
         return repo.criar(conn, dados)
 
 
-def atualizar(ator_id: int, produto_id: int, categoria_id: int, sku, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
-    """O preço novo vale para vendas futuras; vendas e compras gravam o próprio preço histórico."""
-    dados = _dados(categoria_id, sku, codigo_barras, nome, preco_venda, estoque_minimo)
+def atualizar(ator_id: int, produto_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
+    """O código não muda. O preço novo vale para vendas futuras; vendas e compras gravam o próprio preço histórico."""
+    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo)
     with db.transacao() as conn, traduzir(_DUPLICADO):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         atual = _existente(conn, produto_id)
@@ -84,8 +91,8 @@ def remover(ator_id: int, produto_id: int) -> None:
 
 
 def buscar_para_venda(ator_id: int, busca: str, limite: int = 20) -> list[dict]:
-    """Consulta do PDV por nome, SKU ou código de barras. Só produtos ativos; devolve apenas
-    id, sku, codigo_barras, nome e preco_venda (sem estoque mínimo, categoria ou datas)."""
+    """Consulta do PDV por nome, código ou barras. Só produtos ativos; devolve apenas
+    id, codigo, codigo_barras, nome e preco_venda (sem estoque mínimo, categoria ou datas)."""
     busca = (busca or "").strip()
     if not busca:
         return []

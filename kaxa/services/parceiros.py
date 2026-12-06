@@ -27,7 +27,7 @@ def _vinculo(tipo: str) -> str:
 
 def _dados(nome, documento, telefone, email) -> dict:
     return {
-        "nome": validacao.texto_obrigatorio(nome, "o nome", 120),
+        "nome": validacao.nome(nome, "o nome", 120),
         "documento": validacao.documento(documento),
         "telefone": validacao.texto_opcional(telefone, "o telefone", 30),
         "email": validacao.email(email),

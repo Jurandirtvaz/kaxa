@@ -3,6 +3,7 @@
 Cada função devolve o valor limpo ou lança RegraDeNegocio com mensagem para o usuário.
 """
 import re
+import unicodedata
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from kaxa.erros import RegraDeNegocio
@@ -19,20 +20,22 @@ def texto_obrigatorio(valor, campo: str, maximo: int = 120) -> str:
     return texto
 
 
+def sem_acento(texto: str) -> str:
+    """Tira os acentos ("Água" vira "Agua"). Maiúsculas e minúsculas ficam como estão."""
+    decomposto = unicodedata.normalize("NFD", texto)
+    return unicodedata.normalize("NFC", "".join(c for c in decomposto if not unicodedata.combining(c)))
+
+
+def nome(valor, campo: str, maximo: int = 120) -> str:
+    """Nome de cadastro: gravado sem acento, para a busca e a unicidade não dependerem dele."""
+    return sem_acento(texto_obrigatorio(valor, campo, maximo))
+
+
 def texto_opcional(valor, campo: str, maximo: int = 120) -> str | None:
     texto = " ".join(str(valor or "").split())
     if not texto:
         return None
     return texto_obrigatorio(texto, campo, maximo)
-
-
-def sku(valor) -> str:
-    codigo = str(valor or "").strip().upper()
-    if not codigo or re.search(r"\s", codigo):
-        raise RegraDeNegocio("Informe o SKU, sem espaços.")
-    if len(codigo) > 40:
-        raise RegraDeNegocio("O SKU deve ter no máximo 40 caracteres.")
-    return codigo
 
 
 def codigo_barras(valor) -> str | None:
@@ -90,6 +93,6 @@ def email(valor) -> str | None:
 
 
 def termo_busca(valor) -> str:
-    """Escapa curingas do ILIKE para a busca tratar o texto digitado literalmente."""
-    texto = str(valor or "").strip()
+    """Tira acentos (os nomes são gravados sem) e escapa curingas do ILIKE para a busca ser literal."""
+    texto = sem_acento(str(valor or "").strip())
     return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

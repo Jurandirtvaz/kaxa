@@ -34,7 +34,7 @@ erDiagram
     produto {
         bigint id PK
         bigint categoria_id FK
-        text sku UK
+        text codigo UK
         text codigo_barras UK "opcional"
         text nome
         numeric preco_venda
@@ -298,7 +298,7 @@ erDiagram
 | --- | --- | --- |
 | usuario | `email` UNIQUE e CHECK `email = lower(btrim(email))`; `google_sub` UNIQUE; CHECK `perfil`, `status`, `nome` | Uma conta por e-mail Google; e-mail sempre normalizado; `sub` identifica a conta depois do primeiro login. |
 | categoria | índice UNIQUE sobre `lower(btrim(nome))`; CHECK `btrim(nome) <> ''` | "Bebidas" e "bebidas" são a mesma categoria. |
-| produto | `sku` UNIQUE (guardado em maiúsculas, sem espaços); `codigo_barras` UNIQUE (NULL permitido, vazio vira NULL); CHECK `preco_venda > 0`, `estoque_minimo >= 0`; FK `categoria_id` sem cascata | RF02. Produto com histórico não é apagado, só inativado. |
+| produto | `codigo` UNIQUE (gerado por sequência, imutável); `codigo_barras` UNIQUE (NULL permitido, vazio vira NULL); CHECK `preco_venda > 0`, `estoque_minimo >= 0`; FK `categoria_id` sem cascata | RF02. Produto com histórico não é apagado, só inativado. |
 | fornecedor, cliente | `documento` UNIQUE (NULL permitido); CHECK `documento ~ '^([0-9]{11}|[0-9]{14})$'` | CPF ou CNPJ só com dígitos; a unicidade vale dentro de cada tabela. |
 | estoque_saldo | PK (`produto_id`, `local_id`); CHECK `quantidade >= 0` | Impede estoque negativo mesmo com vendas concorrentes. |
 | estoque_movimento | CHECK `quantidade <> 0`; CHECK `num_nonnulls(compra_id, venda_id, venda_cancelamento_id, inventario_id) = 1`; CHECK `tipo <> 'ajuste_inventario' OR motivo IS NOT NULL` | Todo movimento tem exatamente uma origem; ajuste exige motivo. |

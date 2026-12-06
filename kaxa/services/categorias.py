@@ -23,14 +23,14 @@ def listar(ator_id: int, incluir_inativas: bool = True) -> list[dict]:
 
 
 def criar(ator_id: int, nome: str) -> dict:
-    nome = validacao.texto_obrigatorio(nome, "o nome da categoria", 80)
+    nome = validacao.nome(nome, "o nome da categoria", 80)
     with db.transacao() as conn, traduzir(_DUPLICADA):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         return repo.criar(conn, nome)
 
 
 def atualizar(ator_id: int, categoria_id: int, nome: str) -> dict:
-    nome = validacao.texto_obrigatorio(nome, "o nome da categoria", 80)
+    nome = validacao.nome(nome, "o nome da categoria", 80)
     with db.transacao() as conn, traduzir(_DUPLICADA):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         _existente(conn, categoria_id)

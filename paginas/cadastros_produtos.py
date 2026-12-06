@@ -12,14 +12,14 @@ st.title("Produtos")
 ui.mostrar_aviso()
 
 col_busca, col_inativos = st.columns([3, 1], vertical_alignment="bottom")
-busca = col_busca.text_input("Buscar por nome, SKU ou código de barras")
+busca = col_busca.text_input("Buscar por nome, código ou barras")
 inativos = col_inativos.checkbox("Mostrar inativos", value=True)
 linhas = svc.listar(ator.id, busca, inativos)
 
 if linhas:
     st.dataframe(
         pd.DataFrame({
-            "SKU": [p["sku"] for p in linhas],
+            "Código": [p["codigo"] for p in linhas],
             "Código de barras": [p["codigo_barras"] or "" for p in linhas],
             "Nome": [p["nome"] for p in linhas],
             "Categoria": [p["categoria_nome"] for p in linhas],
@@ -44,21 +44,21 @@ else:
     with st.form("novo_produto", clear_on_submit=True):
         categoria_id = st.selectbox("Categoria", list(ativas), format_func=ativas.get)
         col1, col2 = st.columns(2)
-        sku = col1.text_input("SKU")
+        col1.text_input("Código (automático)", value=str(svc.proximo_codigo(ator.id)), disabled=True)
         barras = col2.text_input("Código de barras (opcional)")
         nome = st.text_input("Nome")
         col3, col4 = st.columns(2)
         preco = col3.number_input("Preço de venda (R$)", min_value=0.01, step=0.01, format="%.2f")
         minimo = col4.number_input("Estoque mínimo", min_value=0, step=1)
         if st.form_submit_button("Cadastrar", type="primary"):
-            ui.executar(svc.criar, ator.id, categoria_id, sku, barras, nome, preco, minimo, sucesso="Produto cadastrado.")
+            ui.executar(svc.criar, ator.id, categoria_id, barras, nome, preco, minimo, sucesso="Produto cadastrado.")
 
 if linhas:
     st.subheader("Editar produto")
     por_id = {p["id"]: p for p in linhas}
     alvo = por_id[st.selectbox(
         "Selecione", list(por_id),
-        format_func=lambda i: f"{por_id[i]['sku']} — {por_id[i]['nome']}{'' if por_id[i]['ativo'] else ' (inativo)'}",
+        format_func=lambda i: f"{por_id[i]['codigo']} — {por_id[i]['nome']}{'' if por_id[i]['ativo'] else ' (inativo)'}",
     )]
     nomes_categoria = {c["id"]: c["nome"] for c in categorias_todas}
     opcoes = list(ativas) if alvo["categoria_id"] in ativas else [alvo["categoria_id"], *ativas]
@@ -68,14 +68,14 @@ if linhas:
             format_func=lambda i: nomes_categoria[i] + ("" if i in ativas else " (inativa)"),
         )
         col1, col2 = st.columns(2)
-        sku = col1.text_input("SKU", value=alvo["sku"])
+        col1.text_input("Código", value=alvo["codigo"], disabled=True)
         barras = col2.text_input("Código de barras", value=alvo["codigo_barras"] or "")
         nome = st.text_input("Nome", value=alvo["nome"])
         col3, col4 = st.columns(2)
         preco = col3.number_input("Preço de venda (R$)", min_value=0.01, step=0.01, format="%.2f", value=float(alvo["preco_venda"]))
         minimo = col4.number_input("Estoque mínimo", min_value=0, step=1, value=int(alvo["estoque_minimo"]))
         if st.form_submit_button("Salvar alterações"):
-            ui.executar(svc.atualizar, ator.id, alvo["id"], categoria_id, sku, barras, nome, preco, minimo, sucesso="Alterações salvas.")
+            ui.executar(svc.atualizar, ator.id, alvo["id"], categoria_id, barras, nome, preco, minimo, sucesso="Alterações salvas.")
     st.caption("O novo preço vale para vendas futuras. Vendas já feitas mantêm o preço da época.")
 
     col_ativo, col_remover = st.columns(2)

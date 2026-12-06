@@ -13,7 +13,7 @@ kaxa/
   auth.py           identidade Google, sessão e guards (exigir_login, exigir_acesso)
   permissoes.py     matriz de acesso por perfil e exigir() para serviços
   erros.py          AcessoNegado e RegraDeNegocio
-  validacao.py      normalização de SKU, preço, documento, e-mail e busca
+  validacao.py      normalização de preço, preço, documento, e-mail e busca
   ui.py             componentes de interface compartilhados
   repositories/     SQL puro, um módulo por agregado
   services/         regras de negócio (compra, venda, caixa...)
