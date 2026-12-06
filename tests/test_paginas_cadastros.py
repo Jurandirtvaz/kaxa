@@ -71,3 +71,18 @@ def test_tela_mostra_erro_de_codigo_de_barras_duplicado(contas, monkeypatch):
     [b for b in at.button if b.label == "Cadastrar"][0].click().run()
     assert any("código de barras" in e.value for e in at.error)
     assert len(produtos.listar(contas.id)) == 1
+
+
+def test_tela_cadastra_produto_com_custo_e_mostra_margem(contas, monkeypatch):
+    cat = categorias.criar(contas.id, "Bebidas")
+    produtos.criar(contas.id, cat["id"], None, "Água", "4", 0, "3")
+    at = abrir(monkeypatch, "cadastros_produtos.py", "sub-chefe", "chefe@exemplo.com")
+    [t for t in at.text_input if t.label == "Nome"][0].set_value("Suco")
+    [t for t in at.text_input if t.label == "Custo / preço de compra (R$, opcional)"][0].set_value("2,50")
+    [n for n in at.number_input if n.label == "Preço de venda (R$)"][0].set_value(5.0)
+    [b for b in at.button if b.label == "Cadastrar"][0].click().run()
+    assert not at.exception and not at.error
+    suco = [p for p in produtos.listar(contas.id) if p["nome"] == "Suco"][0]
+    assert str(suco["custo"]) == "2.50"
+    tabela = at.dataframe[0].value
+    assert list(tabela["Margem (%)"]) == [25.0, 50.0]  # Água: (4-3)/4; Suco: (5-2,5)/5

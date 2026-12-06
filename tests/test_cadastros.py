@@ -162,6 +162,33 @@ def test_codigo_e_barras_so_casam_por_inteiro_e_texto_busca_so_no_nome(atores, b
     assert produtos.buscar_para_venda(op.id, "  ") == []
 
 
+def test_custo_e_opcional_aceita_zero_e_recusa_negativo_ou_texto(atores, bebidas):
+    chefe, _ = atores
+    sem = novo_produto(chefe, bebidas, barras=None, nome="Sem custo")
+    assert sem["custo"] is None
+    com = produtos.criar(chefe.id, bebidas["id"], None, "Com custo", "5", 0, "2,50")
+    assert com["custo"] == Decimal("2.50")
+    assert produtos.criar(chefe.id, bebidas["id"], None, "Brinde", "5", 0, "0")["custo"] == Decimal("0.00")
+    for invalido in ("-1", "abc"):
+        with pytest.raises(RegraDeNegocio, match="custo"):
+            produtos.criar(chefe.id, bebidas["id"], None, "Ruim", "5", 0, invalido)
+
+
+def test_custo_pode_ser_alterado_e_limpo(atores, bebidas):
+    chefe, _ = atores
+    p = produtos.criar(chefe.id, bebidas["id"], None, "Água", "5", 0, "2")
+    p = produtos.atualizar(chefe.id, p["id"], bebidas["id"], None, "Água", "5", 0, "2,20")
+    assert p["custo"] == Decimal("2.20")
+    p = produtos.atualizar(chefe.id, p["id"], bebidas["id"], None, "Água", "5", 0, "")
+    assert p["custo"] is None
+
+
+def test_banco_recusa_custo_negativo(atores, bebidas, banco):
+    with banco() as conn:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute("INSERT INTO produto (categoria_id, nome, preco_venda, custo) VALUES (%s, 'A', 1, -1)", (bebidas["id"],))
+
+
 def test_consulta_do_balcao_expoe_so_o_necessario(atores, bebidas):
     chefe, op = atores
     novo_produto(chefe, bebidas)
