@@ -25,8 +25,15 @@ if ident is None:
 elif usuario is None or not usuario.ativo:
     paginas = [st.Page("paginas/acesso_negado.py", title="Acesso negado", default=True)]
 else:
-    paginas = [st.Page("paginas/identificacao.py", title="Identificação", default=True)]
+    paginas = {"": [st.Page("paginas/identificacao.py", title="Identificação", default=True)]}
+    if perfil_pode(usuario.perfil, Funcao.CADASTROS):
+        paginas["Cadastros"] = [
+            st.Page("paginas/cadastros_produtos.py", title="Produtos"),
+            st.Page("paginas/cadastros_categorias.py", title="Categorias"),
+            st.Page("paginas/cadastros_fornecedores.py", title="Fornecedores"),
+            st.Page("paginas/cadastros_clientes.py", title="Clientes"),
+        ]
     if perfil_pode(usuario.perfil, Funcao.USUARIOS):
-        paginas.append(st.Page("paginas/usuarios.py", title="Usuários"))
+        paginas["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
 
 st.navigation(paginas).run()
