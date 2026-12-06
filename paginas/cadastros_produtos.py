@@ -12,7 +12,7 @@ st.title("Produtos")
 ui.mostrar_aviso()
 
 col_busca, col_inativos = st.columns([3, 1], vertical_alignment="bottom")
-busca = col_busca.text_input("Buscar por nome, código ou barras")
+busca = col_busca.text_input("Buscar por nome, código ou código de barras (inteiro)")
 inativos = col_inativos.checkbox("Mostrar inativos", value=True)
 linhas = svc.listar(ator.id, busca, inativos)
 

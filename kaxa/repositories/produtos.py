@@ -43,22 +43,24 @@ def por_id(conn, produto_id: int) -> dict | None:
 
 
 def listar(conn, busca: str = "", incluir_inativos: bool = True) -> list[dict]:
-    """Gestão: todos os campos, com o nome da categoria."""
+    """Gestão: todos os campos, com o nome da categoria. O texto busca no nome (trecho);
+    código e código de barras só casam quando digitados por inteiro."""
     padrao = f"%{termo_busca(busca)}%"
     return conn.execute(
         """
         SELECT p.*, c.nome AS categoria_nome
         FROM produto p JOIN categoria c ON c.id = p.categoria_id
-        WHERE (%s OR p.ativo)
-          AND (p.nome ILIKE %s OR p.codigo ILIKE %s OR coalesce(p.codigo_barras, '') ILIKE %s)
+        WHERE (%(todos)s OR p.ativo)
+          AND (p.nome ILIKE %(padrao)s OR p.codigo = %(exato)s OR p.codigo_barras = %(exato)s)
         ORDER BY lower(p.nome), p.id
         """,
-        (incluir_inativos, padrao, padrao, padrao),
+        {"todos": incluir_inativos, "padrao": padrao, "exato": (busca or "").strip()},
     ).fetchall()
 
 
 def buscar_para_venda(conn, busca: str, limite: int = 20) -> list[dict]:
-    """PDV: só produtos ativos; código ou código de barras exatos vêm primeiro. Expõe só o que o balcão precisa."""
+    """PDV: só produtos ativos. O texto busca no nome (trecho); código e código de barras só casam
+    quando digitados por inteiro, e então vêm primeiro. Expõe só o que o balcão precisa."""
     busca = busca.strip()
     padrao = f"%{termo_busca(busca)}%"
     return conn.execute(
@@ -66,8 +68,8 @@ def buscar_para_venda(conn, busca: str, limite: int = 20) -> list[dict]:
         SELECT p.id, p.codigo, p.codigo_barras, p.nome, p.preco_venda
         FROM produto p
         WHERE p.ativo
-          AND (p.nome ILIKE %(padrao)s OR p.codigo ILIKE %(padrao)s OR p.codigo_barras = %(exato)s)
-        ORDER BY (p.codigo_barras = %(exato)s OR upper(p.codigo) = upper(%(exato)s)) DESC, lower(p.nome), p.id
+          AND (p.nome ILIKE %(padrao)s OR p.codigo = %(exato)s OR p.codigo_barras = %(exato)s)
+        ORDER BY (p.codigo_barras = %(exato)s OR p.codigo = %(exato)s) DESC, lower(p.nome), p.id
         LIMIT %(limite)s
         """,
         {"padrao": padrao, "exato": busca, "limite": limite},

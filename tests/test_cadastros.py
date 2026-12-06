@@ -147,6 +147,18 @@ def test_busca_por_nome_codigo_e_codigo_de_barras_com_exato_primeiro(atores, beb
     assert produtos.buscar_para_venda(op.id, "7891000100110")[0]["id"] == b["id"]
     assert produtos.buscar_para_venda(op.id, b["codigo"])[0]["id"] == b["id"]  # código exato vem primeiro
     assert produtos.buscar_para_venda(op.id, "%") == []  # curinga é literal
+
+
+def test_codigo_e_barras_so_casam_por_inteiro_e_texto_busca_so_no_nome(atores, bebidas):
+    chefe, op = atores
+    novos = [novo_produto(chefe, bebidas, barras=f"789000000000{i}", nome=f"Item {chr(96 + i)}") for i in range(1, 13)]
+    p1, p12 = novos[0], novos[11]  # códigos "1" e "12"
+    assert [r["id"] for r in produtos.buscar_para_venda(op.id, p1["codigo"])] == [p1["id"]]  # "1" não traz "12"
+    assert [r["id"] for r in produtos.buscar_para_venda(op.id, "789000000000")] == []  # trecho de barras não casa
+    assert [r["id"] for r in produtos.buscar_para_venda(op.id, p12["codigo_barras"])] == [p12["id"]]
+    assert [r["id"] for r in produtos.listar(chefe.id, p1["codigo"])] == [p1["id"]]
+    assert produtos.listar(chefe.id, "789000000000") == []
+    assert len(produtos.listar(chefe.id, "item")) == 12  # nome continua por trecho
     assert produtos.buscar_para_venda(op.id, "  ") == []
 
 

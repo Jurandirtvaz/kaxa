@@ -25,7 +25,7 @@ Alterar o preço vale para vendas futuras. Venda e compra gravam o preço ou cus
 | Serviço | Uso | Retorna |
 | --- | --- | --- |
 | `produtos.listar(ator, busca, incluir_inativos)` | Compras, estoque, gestão | Todos os campos e nome da categoria |
-| `produtos.buscar_para_venda(ator, termo)` | PDV | Só ativos; `id`, `codigo`, `codigo_barras`, `nome`, `preco_venda`. Código ou código de barras exatos vêm primeiro. |
+| `produtos.buscar_para_venda(ator, termo)` | PDV | Só ativos; `id`, `codigo`, `codigo_barras`, `nome`, `preco_venda`. O texto busca por trecho só no nome; código e código de barras só casam digitados por inteiro, e então vêm primeiro. |
 | `parceiros.listar(ator, "fornecedor" \| "cliente", ...)` | Compras, vendas | Todos os campos |
 | `parceiros.buscar_clientes_para_venda(ator, termo)` | Pedido e venda no balcão | Só ativos; `id`, `nome`, `documento` |
 | `categorias.listar(ator, incluir_inativas)` | Telas de produto | Com a contagem de produtos |
