@@ -50,15 +50,24 @@ def test_gestor_cria_categoria_pela_tela(contas, monkeypatch):
     assert [c["nome"] for c in categorias.listar(contas.id)] == ["Bebidas"]
 
 
-def test_tela_mostra_erro_de_sku_duplicado(contas, monkeypatch):
+def test_tela_mostra_codigo_automatico_bloqueado_e_cadastra_com_ele(contas, monkeypatch):
     cat = categorias.criar(contas.id, "Bebidas")
-    produtos.criar(contas.id, cat["id"], "AGUA", None, "Água", "3", 0)
+    produtos.criar(contas.id, cat["id"], None, "Água", "3", 0)  # ocupa o código 1
     at = abrir(monkeypatch, "cadastros_produtos.py", "sub-chefe", "chefe@exemplo.com")
-    sku = [t for t in at.text_input if t.label == "SKU"][0]
-    nome = [t for t in at.text_input if t.label == "Nome"][0]
-    sku.set_value("agua")
-    nome.set_value("Outra água")
+    codigo = [t for t in at.text_input if t.label == "Código (automático)"][0]
+    assert codigo.value == "2" and codigo.disabled
+    [t for t in at.text_input if t.label == "Nome"][0].set_value("Suco")
     [b for b in at.button if b.label == "Cadastrar"][0].click().run()
-    assert not at.exception
-    assert any("SKU" in e.value for e in at.error)
+    assert not at.exception and not at.error
+    assert [p["codigo"] for p in produtos.listar(contas.id)] == ["1", "2"]
+
+
+def test_tela_mostra_erro_de_codigo_de_barras_duplicado(contas, monkeypatch):
+    cat = categorias.criar(contas.id, "Bebidas")
+    produtos.criar(contas.id, cat["id"], "789", "Água", "3", 0)
+    at = abrir(monkeypatch, "cadastros_produtos.py", "sub-chefe", "chefe@exemplo.com")
+    [t for t in at.text_input if t.label == "Código de barras (opcional)"][0].set_value("789")
+    [t for t in at.text_input if t.label == "Nome"][0].set_value("Outra água")
+    [b for b in at.button if b.label == "Cadastrar"][0].click().run()
+    assert any("código de barras" in e.value for e in at.error)
     assert len(produtos.listar(contas.id)) == 1

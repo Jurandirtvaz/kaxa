@@ -23,8 +23,8 @@ def bebidas(atores):
     return categorias.criar(atores[0].id, "Bebidas")
 
 
-def novo_produto(gestor, categoria, sku="AGUA-500", barras="7891000100103", nome="Água 500 ml", preco="3.50", minimo=5):
-    return produtos.criar(gestor.id, categoria["id"], sku, barras, nome, preco, minimo)
+def novo_produto(gestor, categoria, barras="7891000100103", nome="Água 500 ml", preco="3.50", minimo=5):
+    return produtos.criar(gestor.id, categoria["id"], barras, nome, preco, minimo)
 
 
 # ---- categorias
@@ -49,31 +49,59 @@ def test_categoria_sem_produto_e_removida_e_com_produto_nao(atores, bebidas):
 
 # ---- produtos: unicidade (critério de aceite)
 
-def test_sku_duplicado_e_bloqueado_ignorando_caixa(atores, bebidas):
+def test_codigo_e_gerado_em_sequencia_a_partir_de_1(atores, bebidas):
+    chefe, _ = atores
+    assert produtos.proximo_codigo(chefe.id) == 1
+    a = novo_produto(chefe, bebidas)
+    b = novo_produto(chefe, bebidas, barras=None, nome="Suco")
+    assert (a["codigo"], b["codigo"]) == ("1", "2")
+    assert produtos.proximo_codigo(chefe.id) == 3
+
+
+def test_codigo_de_produto_removido_nao_e_reaproveitado(atores, bebidas):
     chefe, _ = atores
     novo_produto(chefe, bebidas)
-    with pytest.raises(RegraDeNegocio, match="SKU"):
-        novo_produto(chefe, bebidas, sku="agua-500", barras=None, nome="Outra")
+    ultimo = novo_produto(chefe, bebidas, barras=None, nome="Suco")
+    produtos.remover(chefe.id, ultimo["id"])
+    assert novo_produto(chefe, bebidas, barras=None, nome="Refri")["codigo"] == "3"
+
+
+def test_codigo_nao_pode_ser_alterado_nem_pelo_banco(atores, bebidas, banco):
+    chefe, _ = atores
+    p = novo_produto(chefe, bebidas)
+    produtos.atualizar(chefe.id, p["id"], bebidas["id"], p["codigo_barras"], "Água mineral", "4", 1)
+    assert produtos.listar(chefe.id)[0]["codigo"] == p["codigo"]
+    with banco() as conn:
+        with pytest.raises(psycopg.errors.IntegrityConstraintViolation, match="código do produto"):
+            conn.execute("UPDATE produto SET codigo = '999' WHERE id = %s", (p["id"],))
+
+
+def test_codigo_continua_unico_no_banco(atores, bebidas, banco):
+    chefe, _ = atores
+    p = novo_produto(chefe, bebidas)
+    with banco() as conn:
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute("INSERT INTO produto (categoria_id, codigo, nome, preco_venda) VALUES (%s, %s, 'X', 1)", (bebidas["id"], p["codigo"]))
 
 
 def test_codigo_de_barras_informado_e_unico_mas_vazio_pode_repetir(atores, bebidas):
     chefe, _ = atores
     novo_produto(chefe, bebidas)
     with pytest.raises(RegraDeNegocio, match="código de barras"):
-        novo_produto(chefe, bebidas, sku="OUTRO", nome="Outro")
-    novo_produto(chefe, bebidas, sku="SEM-1", barras="", nome="Sem código 1")
-    novo_produto(chefe, bebidas, sku="SEM-2", barras="  ", nome="Sem código 2")
+        novo_produto(chefe, bebidas, nome="Outro")
+    novo_produto(chefe, bebidas, barras="", nome="Sem código 1")
+    novo_produto(chefe, bebidas, barras="  ", nome="Sem código 2")
     assert len(produtos.listar(chefe.id)) == 3
 
 
-def test_editar_produto_nao_conflita_consigo_mesmo_mas_conflita_com_outro(atores, bebidas):
+def test_editar_produto_nao_conflita_consigo_mesmo_mas_codigo_de_barras_conflita_com_outro(atores, bebidas):
     chefe, _ = atores
     a = novo_produto(chefe, bebidas)
-    b = novo_produto(chefe, bebidas, sku="SUCO", barras="789", nome="Suco")
-    produtos.atualizar(chefe.id, a["id"], bebidas["id"], "AGUA-500", "7891000100103", "Água mineral", "4,00", 3)
+    b = novo_produto(chefe, bebidas, barras="789", nome="Suco")
+    produtos.atualizar(chefe.id, a["id"], bebidas["id"], "7891000100103", "Água mineral", "4,00", 3)
     assert produtos.listar(chefe.id, "mineral")[0]["preco_venda"] == Decimal("4.00")
-    with pytest.raises(RegraDeNegocio, match="SKU"):
-        produtos.atualizar(chefe.id, b["id"], bebidas["id"], "AGUA-500", "789", "Suco", "5", 0)
+    with pytest.raises(RegraDeNegocio, match="código de barras"):
+        produtos.atualizar(chefe.id, b["id"], bebidas["id"], "7891000100103", "Suco", "5", 0)
 
 
 @pytest.mark.parametrize("preco", ["0", "-1", "abc", ""])
@@ -82,12 +110,12 @@ def test_preco_invalido(atores, bebidas, preco):
         novo_produto(atores[0], bebidas, preco=preco)
 
 
-def test_estoque_minimo_negativo_e_sku_vazio(atores, bebidas):
+def test_estoque_minimo_negativo_e_nome_vazio(atores, bebidas):
     chefe, _ = atores
     with pytest.raises(RegraDeNegocio):
         novo_produto(chefe, bebidas, minimo=-1)
     with pytest.raises(RegraDeNegocio):
-        novo_produto(chefe, bebidas, sku="  ")
+        novo_produto(chefe, bebidas, nome="  ")
 
 
 def test_preco_aceita_virgula_e_arredonda_em_centavos(atores, bebidas):
@@ -104,20 +132,20 @@ def test_produto_inativo_nao_e_oferecido_para_venda_mas_continua_cadastrado(ator
     produtos.definir_ativo(chefe.id, p["id"], False)
     assert produtos.buscar_para_venda(op.id, "agua") == []
     assert produtos.buscar_para_venda(op.id, "7891000100103") == []
-    assert produtos.buscar_para_venda(op.id, "AGUA-500") == []
+    assert produtos.buscar_para_venda(op.id, p["codigo"]) == []
     assert produtos.listar(chefe.id)[0]["ativo"] is False
     assert produtos.listar(chefe.id, incluir_inativos=False) == []
     produtos.definir_ativo(chefe.id, p["id"], True)
     assert len(produtos.buscar_para_venda(op.id, "agua")) == 1
 
 
-def test_busca_por_nome_sku_e_codigo_de_barras_com_exato_primeiro(atores, bebidas):
+def test_busca_por_nome_codigo_e_codigo_de_barras_com_exato_primeiro(atores, bebidas):
     chefe, op = atores
     a = novo_produto(chefe, bebidas)
-    b = novo_produto(chefe, bebidas, sku="AGUA-1L", barras="7891000100110", nome="Água 1 L")
+    b = novo_produto(chefe, bebidas, barras="7891000100110", nome="Água 1 L")
     assert {r["id"] for r in produtos.buscar_para_venda(op.id, "água")} == {a["id"], b["id"]}
     assert produtos.buscar_para_venda(op.id, "7891000100110")[0]["id"] == b["id"]
-    assert produtos.buscar_para_venda(op.id, "agua-1l")[0]["id"] == b["id"]
+    assert produtos.buscar_para_venda(op.id, b["codigo"])[0]["id"] == b["id"]  # código exato vem primeiro
     assert produtos.buscar_para_venda(op.id, "%") == []  # curinga é literal
     assert produtos.buscar_para_venda(op.id, "  ") == []
 
@@ -126,7 +154,7 @@ def test_consulta_do_balcao_expoe_so_o_necessario(atores, bebidas):
     chefe, op = atores
     novo_produto(chefe, bebidas)
     achado = produtos.buscar_para_venda(op.id, "agua")[0]
-    assert set(achado) == {"id", "sku", "codigo_barras", "nome", "preco_venda"}
+    assert set(achado) == {"id", "codigo", "codigo_barras", "nome", "preco_venda"}
 
 
 def test_produto_sem_vinculo_e_removido(atores, bebidas):
@@ -161,7 +189,7 @@ def test_categoria_inativa_nao_recebe_produto_nem_reativa_produto(atores, bebida
     with pytest.raises(RegraDeNegocio, match="categoria"):
         produtos.definir_ativo(chefe.id, p["id"], True)
     with pytest.raises(RegraDeNegocio, match="categoria"):
-        novo_produto(chefe, bebidas, sku="NOVO", barras=None)
+        novo_produto(chefe, bebidas, barras=None)
 
 
 # ---- fornecedores e clientes
@@ -218,11 +246,13 @@ def test_operador_nao_mantem_cadastros_mas_consulta_para_o_pdv(atores, bebidas):
     with pytest.raises(AcessoNegado):
         categorias.criar(op.id, "Nova")
     with pytest.raises(AcessoNegado):
-        produtos.criar(op.id, bebidas["id"], "X", None, "X", "1")
+        produtos.criar(op.id, bebidas["id"], None, "X", "1")
     with pytest.raises(AcessoNegado):
         produtos.listar(op.id)
     with pytest.raises(AcessoNegado):
-        produtos.atualizar(op.id, p["id"], bebidas["id"], "X", None, "X", "1")
+        produtos.proximo_codigo(op.id)
+    with pytest.raises(AcessoNegado):
+        produtos.atualizar(op.id, p["id"], bebidas["id"], None, "X", "1")
     with pytest.raises(AcessoNegado):
         produtos.remover(op.id, p["id"])
     with pytest.raises(AcessoNegado):
@@ -245,13 +275,37 @@ def test_usuario_desativado_perde_a_consulta_do_pdv(atores, bebidas):
 def test_banco_rejeita_dados_invalidos_sem_passar_pelo_servico(atores, bebidas, banco):
     with banco() as conn:
         with pytest.raises(psycopg.errors.CheckViolation):
-            conn.execute("INSERT INTO produto (categoria_id, sku, nome, preco_venda) VALUES (%s, 'A', 'A', 0)", (bebidas["id"],))
+            conn.execute("INSERT INTO produto (categoria_id, codigo, nome, preco_venda) VALUES (%s, 'A', 'A', 0)", (bebidas["id"],))
     with banco() as conn:
         with pytest.raises(psycopg.errors.CheckViolation):
-            conn.execute("INSERT INTO produto (categoria_id, sku, nome, preco_venda, estoque_minimo) VALUES (%s, 'A', 'A', 1, -1)", (bebidas["id"],))
+            conn.execute("INSERT INTO produto (categoria_id, codigo, nome, preco_venda, estoque_minimo) VALUES (%s, 'A', 'A', 1, -1)", (bebidas["id"],))
     with banco() as conn:
         with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute("INSERT INTO cliente (nome, documento) VALUES ('A', '12')")
     with banco() as conn:
         with pytest.raises(psycopg.errors.CheckViolation):
-            conn.execute("INSERT INTO produto (categoria_id, sku, codigo_barras, nome, preco_venda) VALUES (%s, 'A', '', 'A', 1)", (bebidas["id"],))
+            conn.execute("INSERT INTO produto (categoria_id, codigo, codigo_barras, nome, preco_venda) VALUES (%s, 'A', '', 'A', 1)", (bebidas["id"],))
+
+
+def test_busca_ignora_acentos_e_caixa(atores, bebidas):
+    chefe, op = atores
+    novo_produto(chefe, bebidas, nome="Pipoca Gravatá")
+    assert len(produtos.buscar_para_venda(op.id, "gravata")) == 1
+    assert len(produtos.buscar_para_venda(op.id, "GRAVATÁ")) == 1
+    assert len(produtos.listar(chefe.id, "pipoca gravatá")) == 1
+    assert len(produtos.listar(chefe.id, "pipoca gravatas")) == 0
+    assert len(produtos.listar(chefe.id, "gravata")) == 1
+    parceiros.criar(chefe.id, "cliente", "José Conceição")
+    assert len(parceiros.buscar_clientes_para_venda(op.id, "jose conceicao")) == 1
+    assert len(parceiros.listar(chefe.id, "cliente", "CONCEIÇÃO")) == 1
+
+
+def test_nomes_sao_gravados_sem_acento_e_acento_nao_gera_duplicidade(atores, bebidas):
+    chefe, _ = atores
+    assert novo_produto(chefe, bebidas, nome="Água Mineral")["nome"] == "Agua Mineral"
+    assert parceiros.criar(chefe.id, "cliente", "José Conceição")["nome"] == "Jose Conceicao"
+    assert categorias.criar(chefe.id, "Pão Doce")["nome"] == "Pao Doce"
+    with pytest.raises(RegraDeNegocio):
+        categorias.criar(chefe.id, "PAO DOCE")
+    with pytest.raises(RegraDeNegocio):
+        categorias.criar(chefe.id, "Pão  doce")

@@ -54,4 +54,5 @@ def banco(schema_teste, monkeypatch):
     monkeypatch.setattr(db, "transacao", transacao)
     with transacao() as conn:
         conn.execute("TRUNCATE usuario, categoria, produto, fornecedor, cliente RESTART IDENTITY CASCADE")
+        conn.execute("ALTER SEQUENCE produto_codigo_seq RESTART")
     return transacao
