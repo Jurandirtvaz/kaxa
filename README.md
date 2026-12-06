@@ -74,6 +74,10 @@ Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *C
 
 Saldo por produto, histórico de movimentos e inventário por contagem, só para o gestor (menu *Estoque*). Regras, modelo e o serviço que compras e vendas usam para lançar entradas e saídas em [docs/estoque.md](docs/estoque.md). O fuso da loja (America/Recife) fica em `kaxa/relogio.py`.
 
+## Caixa
+
+Abertura com fundo inicial, suprimento, sangria, conferência do esperado e fechamento com valor contado e diferença, para gestor e operador (menu *Caixa*). O terminal aceita uma única sessão aberta e sessão fechada rejeita novos movimentos. O serviço também expõe o contrato que a venda usa para lançar o dinheiro da gaveta. Regras em [docs/caixa.md](docs/caixa.md).
+
 ## Compras
 
 Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e cancelamento, só para o gestor (menu *Compras*). A lista de compras filtra por fornecedor e situação e abre o detalhe ao clicar na linha. Receber soma no estoque, atualiza o custo do produto e gera a conta a pagar na mesma transação. Regras em [docs/compras.md](docs/compras.md).
