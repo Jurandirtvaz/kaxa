@@ -26,6 +26,11 @@ def definir_ativo(conn, produto_id: int, ativo: bool) -> dict | None:
     ).fetchone()
 
 
+def definir_custo(conn, produto_id: int, custo) -> None:
+    """Custo atual do produto (a última compra recebida). O histórico fica em compra_item."""
+    conn.execute("UPDATE produto SET custo = %s WHERE id = %s", (custo, produto_id))
+
+
 def remover(conn, produto_id: int) -> int:
     return conn.execute("DELETE FROM produto WHERE id = %s", (produto_id,)).rowcount
 
