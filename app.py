@@ -1,12 +1,39 @@
+import psycopg
 import streamlit as st
 
-from kaxa.db import consultar_um
+from kaxa import auth
+from kaxa.erros import AcessoNegado
+from kaxa.permissoes import Funcao, perfil_pode
 
 st.set_page_config(page_title="Kaxa", page_icon="🛒", layout="wide")
-st.title("Kaxa")
 
-try:
-    info = consultar_um("SELECT current_database() AS banco, now() AS agora")
-    st.success(f"Conectado ao banco **{info['banco']}** — {info['agora']:%d/%m/%Y %H:%M:%S}")
-except Exception as erro:
-    st.error(f"Falha na conexão: {erro}")
+# Navegação montada a cada execução a partir do cadastro no banco. Páginas fora da lista
+# não são alcançáveis por URL; mesmo assim cada página chama auth.exigir_acesso().
+ident = auth.identidade()
+usuario = None
+if ident is not None:
+    try:
+        usuario = auth.usuario_atual()
+    except AcessoNegado:
+        usuario = None  # e-mail vinculado a outra conta Google
+    except psycopg.Error as erro:
+        st.error(f"Banco indisponível: {erro}")
+        st.stop()
+
+if ident is None:
+    paginas = [st.Page("paginas/entrada.py", title="Entrada", default=True)]
+elif usuario is None or not usuario.ativo:
+    paginas = [st.Page("paginas/acesso_negado.py", title="Acesso negado", default=True)]
+else:
+    paginas = {"": [st.Page("paginas/identificacao.py", title="Identificação", default=True)]}
+    if perfil_pode(usuario.perfil, Funcao.CADASTROS):
+        paginas["Cadastros"] = [
+            st.Page("paginas/cadastros_produtos.py", title="Produtos"),
+            st.Page("paginas/cadastros_categorias.py", title="Categorias"),
+            st.Page("paginas/cadastros_fornecedores.py", title="Fornecedores"),
+            st.Page("paginas/cadastros_clientes.py", title="Clientes"),
+        ]
+    if perfil_pode(usuario.perfil, Funcao.USUARIOS):
+        paginas["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
+
+st.navigation(paginas).run()

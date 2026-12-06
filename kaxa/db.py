@@ -16,8 +16,8 @@ def _url() -> str:
 def transacao():
     """Abre conexão + transação. Commit ao sair sem erro; rollback se der exceção."""
     # prepare_threshold=None evita erro com o pooler do Supabase
-    with psycopg.connect(_url(), row_factory=dict_row) as conn:
-        yield conn 
+    with psycopg.connect(_url(), row_factory=dict_row, prepare_threshold=None) as conn:
+        yield conn
 
 def consultar(sql: str, params=None) -> list[dict]:
     """Executa um SELECT e devolve a lista de dicionários"""
