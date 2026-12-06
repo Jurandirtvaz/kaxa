@@ -69,3 +69,7 @@ Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/
 Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). Os serviços `produtos.buscar_para_venda` e `parceiros.buscar_clientes_para_venda` são a consulta que o PDV vai usar: só registros ativos e só os campos necessários ao balcão.
 
 **Testes mais rápidos:** com um PostgreSQL local, defina `KAXA_TEST_DATABASE_URL` (por exemplo `postgresql://postgres:senha@localhost:5432/postgres`). Sem ela, os testes usam o banco do `secrets.toml` em schema temporário.
+
+## Estoque
+
+Saldo por produto, histórico de movimentos e inventário por contagem, só para o gestor (menu *Estoque*). Regras, modelo e o serviço que compras e vendas usam para lançar entradas e saídas em [docs/estoque.md](docs/estoque.md). O fuso da loja (America/Recife) fica em `kaxa/relogio.py`.
