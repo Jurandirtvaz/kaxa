@@ -63,3 +63,10 @@ def brl(valor) -> str:
 
 def data_br(valor) -> str:
     return valor.strftime("%d/%m/%Y") if valor else ""
+
+
+def data_hora_br(valor) -> str:
+    """Momento (com fuso) no horário da loja: '20/11/2026 18:30'."""
+    from kaxa import relogio
+
+    return valor.astimezone(relogio.FUSO).strftime("%d/%m/%Y %H:%M") if valor else ""
