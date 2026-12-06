@@ -1,4 +1,6 @@
 """SQL de estoque (local, saldo, movimento e inventário). Toda função recebe a conexão da transação chamadora."""
+from psycopg import sql
+
 from kaxa.validacao import termo_busca
 
 
@@ -50,17 +52,19 @@ def subtrair(conn, produto_id: int, local_id: int, quantidade: int, em) -> int |
     return linha["quantidade"] if linha else None
 
 
+ORIGENS = ("compra_id", "venda_id", "venda_cancelamento_id", "inventario_id")
+_COLUNAS_MOVIMENTO = ("produto_id", "local_id", "tipo", "quantidade", "saldo_apos", "motivo", "criado_por", "criado_em")
+
+
 def inserir_movimento(conn, dados: dict) -> dict:
-    return conn.execute(
-        """
-        INSERT INTO estoque_movimento
-            (produto_id, local_id, tipo, quantidade, saldo_apos, inventario_id, motivo, criado_por, criado_em)
-        VALUES (%(produto_id)s, %(local_id)s, %(tipo)s, %(quantidade)s, %(saldo_apos)s,
-                %(inventario_id)s, %(motivo)s, %(criado_por)s, %(criado_em)s)
-        RETURNING *
-        """,
-        {"inventario_id": None, **dados},
-    ).fetchone()
+    """`dados` traz as colunas comuns e exatamente uma coluna de origem (uma de ORIGENS)."""
+    origem = [c for c in ORIGENS if dados.get(c) is not None]
+    colunas = [*_COLUNAS_MOVIMENTO, *origem]
+    consulta = sql.SQL("INSERT INTO estoque_movimento ({}) VALUES ({}) RETURNING *").format(
+        sql.SQL(", ").join(map(sql.Identifier, colunas)),
+        sql.SQL(", ").join(sql.Placeholder() * len(colunas)),
+    )
+    return conn.execute(consulta, tuple(dados[c] for c in colunas)).fetchone()
 
 
 def listar_saldos(conn, local_id: int, busca: str = "", incluir_inativos: bool = False, somente_abaixo_minimo: bool = False) -> list[dict]:
