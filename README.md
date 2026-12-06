@@ -2,7 +2,7 @@
 
 ERP simplificado com PDV para loja de conveniência. Python + Streamlit + PostgreSQL (Supabase), login Google, publicado no Streamlit Community Cloud.
 
-Escopo completo: [Kaxa-Escopo.md](Kaxa-Escopo.md). Guias por etapa: `01-modelagem.md` a `11-entrega-1va.md`.
+Modelagem e regras: [docs/modelagem.md](docs/modelagem.md).
 
 ## Estrutura
 
@@ -31,7 +31,7 @@ Camadas: `paginas` → `services` → `repositories` → banco. A interface nunc
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 copy .streamlit\secrets.toml.example .streamlit\secrets.toml   # depois preencha
 python scripts/migrate.py
 streamlit run app.py
