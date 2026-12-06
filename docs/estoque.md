@@ -11,7 +11,7 @@ Saldo por produto e local, histórico de movimentos e inventário por contagem. 
 | `estoque_movimento` | Um registro por entrada ou saída: tipo, quantidade com sinal, `saldo_apos`, origem, motivo, responsável e momento. Nunca é alterado nem apagado. |
 | `inventario`, `inventario_item` | A contagem: motivo, responsável, saldo do sistema, quantidade contada e `diferenca` (coluna gerada). |
 
-Todo movimento tem **exatamente uma origem** (CHECK `num_nonnulls`). Hoje existe `inventario_id`; as migrações 007 (compras) e 009 (vendas) acrescentam `compra_id`, `venda_id` e `venda_cancelamento_id` e refazem o CHECK. O sinal é coerente com o tipo: `entrada_compra` e `entrada_cancelamento` positivos, `saida_venda` negativo, `ajuste_inventario` de qualquer sinal (exige motivo).
+Todo movimento tem **exatamente uma origem** (CHECK `num_nonnulls`). Hoje existem `inventario_id` (migração 006) e `compra_id` (007); a migração 009 (vendas) acrescenta `venda_id` e `venda_cancelamento_id` e refaz o CHECK. O sinal é coerente com o tipo: `entrada_compra` e `entrada_cancelamento` positivos, `saida_venda` negativo, `ajuste_inventario` de qualquer sinal (exige motivo).
 
 ## Regras
 
