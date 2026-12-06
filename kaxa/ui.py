@@ -53,3 +53,13 @@ def mostrar_aviso() -> None:
     aviso = st.session_state.pop("_aviso", None)
     if aviso:
         st.success(aviso)
+
+
+def brl(valor) -> str:
+    """12345.5 -> 'R$ 12.345,50'."""
+    texto = f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"R$ {texto}"
+
+
+def data_br(valor) -> str:
+    return valor.strftime("%d/%m/%Y") if valor else ""
