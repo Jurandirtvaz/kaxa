@@ -162,6 +162,8 @@ erDiagram
         date vencimento
         bigint compra_id FK, UK "opcional"
         bigint venda_id FK, UK "opcional"
+        bigint fornecedor_id FK "opcional; só em pagar; preenchido pela compra"
+        bigint cliente_id FK "opcional; só em receber; preenchido pela venda"
         bigint criado_por FK
         timestamptz criado_em
         timestamptz atualizado_em
@@ -178,6 +180,8 @@ erDiagram
         timestamptz registrado_em
     }
     fornecedor ||--o{ compra : fornece
+    fornecedor |o--o{ titulo : credor
+    cliente |o--o{ titulo : devedor
     compra ||--|{ compra_item : contem
     produto ||--o{ compra_item : comprado
     compra |o--o| titulo : gera_conta_a_pagar
@@ -254,6 +258,7 @@ erDiagram
         bigint produto_id FK
         integer quantidade
         numeric preco_unitario "preço histórico"
+        numeric custo_unitario "opcional; custo do produto no momento da venda"
         numeric subtotal "coluna gerada"
     }
     pagamento {
@@ -307,7 +312,7 @@ erDiagram
 | compra | CHECK `status`; CHECK `status <> 'recebida' OR (recebido_em IS NOT NULL AND total IS NOT NULL)` | Recebida sempre tem data e total. |
 | compra_item | UNIQUE (`compra_id`, `produto_id`); CHECK `quantidade > 0`, `custo_unitario >= 0` | Item único por compra. |
 | categoria_financeira | índice UNIQUE sobre `lower(btrim(nome))`; UNIQUE (`id`, `tipo`); CHECK `tipo`; CHECK `btrim(nome) <> ''` | Lista controlada: "Energia", "energia" e " Energia " são o mesmo nome e o banco aceita só um. Um UNIQUE simples em `nome` não bastaria, porque compara texto exato. O UNIQUE (`id`, `tipo`) permite a FK composta abaixo. |
-| titulo | `compra_id` UNIQUE; `venda_id` UNIQUE; CHECK `num_nonnulls(compra_id, venda_id) <= 1`; CHECK `compra_id IS NULL OR tipo = 'pagar'`; CHECK `venda_id IS NULL OR tipo = 'receber'`; CHECK `valor > 0`; `descricao` e `categoria_financeira_id` NOT NULL; FK (`categoria_financeira_id`, `tipo`) → `categoria_financeira` (`id`, `tipo`) | Um título por origem: repetir o recebimento não duplica a conta. Título sem origem é lançamento manual do gestor. A FK composta impede classificar uma conta a pagar com categoria de receita. Títulos de compra e venda recebem descrição e categoria automáticas. |
+| titulo | `compra_id` UNIQUE; `venda_id` UNIQUE; CHECK `num_nonnulls(compra_id, venda_id) <= 1`; CHECK `compra_id IS NULL OR tipo = 'pagar'`; CHECK `venda_id IS NULL OR tipo = 'receber'`; CHECK `valor > 0`; CHECK `fornecedor_id IS NULL OR tipo = 'pagar'` e `cliente_id IS NULL OR tipo = 'receber'`; `descricao` e `categoria_financeira_id` NOT NULL; FK (`categoria_financeira_id`, `tipo`) → `categoria_financeira` (`id`, `tipo`) | Um título por origem: repetir o recebimento não duplica a conta. Título sem origem é lançamento manual do gestor. A FK composta impede classificar uma conta a pagar com categoria de receita. Títulos de compra e venda recebem descrição e categoria automáticas. |
 | titulo_baixa | CHECK `valor > 0`; UNIQUE parcial (`titulo_id`) WHERE `tipo = 'baixa'`; UNIQUE parcial (`titulo_id`) WHERE `tipo = 'estorno'` | No MVP a quitação é integral: no máximo uma baixa e um estorno. O valor não é digitado: a baixa copia `titulo.valor` e o estorno copia o valor da baixa original, na mesma transação e com o título travado (ver §8). |
 | caixa_sessao | UNIQUE parcial (`terminal_id`) WHERE `status = 'aberta'`; CHECK `fundo_inicial >= 0` | Um caixa aberto por terminal. |
 | caixa_movimento | CHECK `valor <> 0`; CHECK sinal coerente com `tipo` (sangria e devolução negativos) | Saldo esperado = `COALESCE(SUM(valor), 0)` da sessão. Abertura com fundo zero não cria movimento. |
@@ -444,10 +449,12 @@ Conferência com os critérios de aceite: venda em dinheiro `+16`, estorno do ca
 | `001_base.sql` | Função `set_atualizado_em()` | 02 |
 | `002_usuarios.sql` | `usuario` | 03, 04 |
 | `003_cadastros.sql` | `categoria`, `produto`, `fornecedor`, `cliente` | 05 |
-| `004_estoque.sql` | `local_estoque` (com local padrão), `estoque_saldo`, `inventario`, `inventario_item`, `estoque_movimento` | 06 |
-| `005_compras.sql` | `compra`, `compra_item`, `categoria_financeira` (com categorias padrão), `titulo`, `titulo_baixa`; trigger de documento fechado em compra; adiciona `compra_id` em `estoque_movimento` | 07 |
-| `006_caixa.sql` | `terminal` (com terminal padrão), `caixa_sessao`, `caixa_movimento` | 08 |
-| `007_vendas.sql` | `pedido`, `pedido_item`, `venda`, `venda_item`, `pagamento`, `venda_cancelamento`; trigger de documento fechado em pedido; adiciona `venda_id`/`venda_cancelamento_id` nas tabelas de movimento e título | 09 |
-| `008_relatorios.sql` | Views para o dashboard da 2ª VA | 2ª VA |
+| `004_codigo_automatico.sql` | Nomes sem acento; código do produto gerado por sequência | 05 |
+| `005_custo_produto.sql` | `produto.custo` | 05 |
+| `006_estoque.sql` | `local_estoque` (com local padrão), `estoque_saldo`, `inventario`, `inventario_item`, `estoque_movimento` | 06 |
+| `007_compras.sql` | `compra`, `compra_item`, `categoria_financeira` (com categorias padrão), `titulo` (com `fornecedor_id` e `cliente_id` opcionais), `titulo_baixa`; trigger de documento fechado em compra; adiciona `compra_id` em `estoque_movimento` | 07 |
+| `008_caixa.sql` | `terminal` (com terminal padrão), `caixa_sessao`, `caixa_movimento` | 08 |
+| `009_vendas.sql` | `pedido`, `pedido_item`, `venda`, `venda_item` (com `custo_unitario`), `pagamento`, `venda_cancelamento`; trigger de documento fechado em pedido; adiciona `venda_id`/`venda_cancelamento_id` nas tabelas de movimento e título | 09 |
+| `010_relatorios.sql` | Views para o dashboard da 2ª VA | 2ª VA |
 
 As colunas de origem entram junto com a tabela de origem. Por isso a migração que cria a origem também refaz o CHECK `num_nonnulls` de `estoque_movimento`.
