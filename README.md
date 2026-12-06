@@ -73,3 +73,7 @@ Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *C
 ## Estoque
 
 Saldo por produto, histórico de movimentos e inventário por contagem, só para o gestor (menu *Estoque*). Regras, modelo e o serviço que compras e vendas usam para lançar entradas e saídas em [docs/estoque.md](docs/estoque.md). O fuso da loja (America/Recife) fica em `kaxa/relogio.py`.
+
+## Compras
+
+Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e cancelamento, só para o gestor (menu *Compras*). A lista de compras filtra por fornecedor e situação e abre o detalhe ao clicar na linha. Receber soma no estoque, atualiza o custo do produto e gera a conta a pagar na mesma transação. Regras em [docs/compras.md](docs/compras.md).

@@ -4,6 +4,7 @@ Cada função devolve o valor limpo ou lança RegraDeNegocio com mensagem para o
 """
 import re
 import unicodedata
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from kaxa.erros import RegraDeNegocio
@@ -78,6 +79,25 @@ def inteiro_nao_negativo(valor, campo: str) -> int:
     if numero < 0 or numero > 1_000_000:
         raise RegraDeNegocio(f"{campo[0].upper()}{campo[1:]} deve estar entre 0 e 1.000.000.")
     return numero
+
+
+def inteiro_positivo(valor, campo: str) -> int:
+    numero = inteiro_nao_negativo(valor, campo)
+    if numero == 0:
+        raise RegraDeNegocio(f"{campo[0].upper()}{campo[1:]} deve ser maior que zero.")
+    return numero
+
+
+def data(valor, campo: str) -> date:
+    """Aceita date ou texto AAAA-MM-DD."""
+    if isinstance(valor, datetime):
+        valor = valor.date()
+    if isinstance(valor, date):
+        return valor
+    try:
+        return date.fromisoformat(str(valor).strip())
+    except ValueError:
+        raise RegraDeNegocio(f"Informe {campo} como data válida.") from None
 
 
 def documento(valor) -> str | None:
