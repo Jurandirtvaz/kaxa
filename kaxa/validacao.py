@@ -48,19 +48,26 @@ def codigo_barras(valor) -> str | None:
     return codigo
 
 
-def dinheiro(valor, campo: str = "o preço") -> Decimal:
-    """Valor monetário positivo com 2 casas, vindo de Decimal, int ou texto (não de float)."""
+def dinheiro(valor, campo: str = "o preço", permitir_zero: bool = False) -> Decimal:
+    """Valor monetário com 2 casas, vindo de Decimal, int ou texto (não de float). Positivo, ou zero se permitido."""
     if isinstance(valor, float):
         valor = str(valor)
     try:
         numero = Decimal(str(valor).replace(",", ".")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except (InvalidOperation, ValueError):
         raise RegraDeNegocio(f"Informe {campo} em reais.") from None
-    if numero <= 0:
+    if numero < 0 or (numero == 0 and not permitir_zero):
         raise RegraDeNegocio(f"{campo[0].upper()}{campo[1:]} deve ser maior que zero.")
     if numero >= Decimal("10000000000"):
         raise RegraDeNegocio(f"{campo[0].upper()}{campo[1:]} é grande demais.")
     return numero
+
+
+def custo(valor) -> Decimal | None:
+    """Custo (preço de compra) é opcional: vazio vira None. Informado, aceita zero (brinde, bonificação)."""
+    if valor is None or not str(valor).strip():
+        return None
+    return dinheiro(valor, "o custo", permitir_zero=True)
 
 
 def inteiro_nao_negativo(valor, campo: str) -> int:

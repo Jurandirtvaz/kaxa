@@ -7,7 +7,7 @@ Categorias, produtos, fornecedores e clientes. Manutenção é função `CADASTR
 | Cadastro | Regra |
 | --- | --- |
 | Categoria | Nome único, sem diferenciar maiúsculas nem espaços nas pontas. |
-| Produto | Código único, gerado pelo sistema em sequência crescente (1, 2, 3...) e nunca alterado; números de produtos removidos não voltam. O gestor não digita o código. Código de barras opcional e único quando informado; campo vazio vira nulo, e vários produtos podem ficar sem código. Preço maior que zero, com 2 casas (aceita vírgula). Estoque mínimo inteiro, zero ou mais. Precisa de categoria ativa. |
+| Produto | Código único, gerado pelo sistema em sequência crescente (1, 2, 3...) e nunca alterado; números de produtos removidos não voltam. O gestor não digita o código. Código de barras opcional e único quando informado; campo vazio vira nulo, e vários produtos podem ficar sem código. Preço de venda maior que zero, com 2 casas (aceita vírgula). Custo (preço de compra) opcional, zero ou mais, só visível ao gestor: é o custo atual, e a lista mostra a margem sobre o preço de venda. O histórico de custos fica nos itens de compra (módulo 07), que também atualizarão este valor no recebimento. Estoque mínimo inteiro, zero ou mais. Precisa de categoria ativa. |
 | Fornecedor e cliente | Nome obrigatório. Documento opcional (CPF ou CNPJ, só dígitos, aceita pontuação na digitação) e único dentro da própria tabela. Telefone e e-mail opcionais; e-mail é validado. |
 
 ## Remover × inativar

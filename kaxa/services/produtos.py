@@ -16,13 +16,14 @@ _DUPLICADO = {
 _VINCULO = "O produto tem histórico vinculado (estoque, compras ou vendas). Inative-o em vez de remover."
 
 
-def _dados(categoria_id: int, codigo_barras, nome, preco_venda, estoque_minimo) -> dict:
+def _dados(categoria_id: int, codigo_barras, nome, preco_venda, estoque_minimo, custo) -> dict:
     return {
         "categoria_id": categoria_id,
         "codigo_barras": validacao.codigo_barras(codigo_barras),
         "nome": validacao.nome(nome, "o nome do produto", 120),
         "preco_venda": validacao.dinheiro(preco_venda, "o preço de venda"),
         "estoque_minimo": validacao.inteiro_nao_negativo(estoque_minimo, "o estoque mínimo"),
+        "custo": validacao.custo(custo),
     }
 
 
@@ -54,17 +55,18 @@ def proximo_codigo(ator_id: int) -> int:
         return repo.proximo_codigo(conn)
 
 
-def criar(ator_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
-    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo)
+def criar(ator_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0, custo: Decimal | str | None = None) -> dict:
+    """custo (preço de compra) é opcional e só aparece para o gestor."""
+    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo, custo)
     with db.transacao() as conn, traduzir(_DUPLICADO):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         _categoria_ativa(conn, categoria_id)
         return repo.criar(conn, dados)
 
 
-def atualizar(ator_id: int, produto_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0) -> dict:
-    """O código não muda. O preço novo vale para vendas futuras; vendas e compras gravam o próprio preço histórico."""
-    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo)
+def atualizar(ator_id: int, produto_id: int, categoria_id: int, codigo_barras, nome, preco_venda: Decimal | str, estoque_minimo: int = 0, custo: Decimal | str | None = None) -> dict:
+    """O código não muda. Preço e custo novos valem daqui em diante; vendas e compras gravam o próprio valor histórico."""
+    dados = _dados(categoria_id, codigo_barras, nome, preco_venda, estoque_minimo, custo)
     with db.transacao() as conn, traduzir(_DUPLICADO):
         permissoes.exigir(conn, ator_id, Funcao.CADASTROS)
         atual = _existente(conn, produto_id)

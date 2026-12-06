@@ -23,7 +23,12 @@ if linhas:
             "Código de barras": [p["codigo_barras"] or "" for p in linhas],
             "Nome": [p["nome"] for p in linhas],
             "Categoria": [p["categoria_nome"] for p in linhas],
+            "Custo (R$)": [None if p["custo"] is None else float(p["custo"]) for p in linhas],
             "Preço (R$)": [float(p["preco_venda"]) for p in linhas],
+            "Margem (%)": [
+                None if p["custo"] is None else round(float((p["preco_venda"] - p["custo"]) / p["preco_venda"] * 100), 1)
+                for p in linhas
+            ],
             "Estoque mínimo": [p["estoque_minimo"] for p in linhas],
             "Ativo": ["sim" if p["ativo"] else "não" for p in linhas],
         }),
@@ -49,9 +54,10 @@ else:
         nome = st.text_input("Nome")
         col3, col4 = st.columns(2)
         preco = col3.number_input("Preço de venda (R$)", min_value=0.01, step=0.01, format="%.2f")
-        minimo = col4.number_input("Estoque mínimo", min_value=0, step=1)
+        custo = col4.text_input("Custo / preço de compra (R$, opcional)")
+        minimo = st.number_input("Estoque mínimo", min_value=0, step=1)
         if st.form_submit_button("Cadastrar", type="primary"):
-            ui.executar(svc.criar, ator.id, categoria_id, barras, nome, preco, minimo, sucesso="Produto cadastrado.")
+            ui.executar(svc.criar, ator.id, categoria_id, barras, nome, preco, minimo, custo, sucesso="Produto cadastrado.")
 
 if linhas:
     st.subheader("Editar produto")
@@ -73,10 +79,11 @@ if linhas:
         nome = st.text_input("Nome", value=alvo["nome"])
         col3, col4 = st.columns(2)
         preco = col3.number_input("Preço de venda (R$)", min_value=0.01, step=0.01, format="%.2f", value=float(alvo["preco_venda"]))
-        minimo = col4.number_input("Estoque mínimo", min_value=0, step=1, value=int(alvo["estoque_minimo"]))
+        custo = col4.text_input("Custo / preço de compra (R$, opcional)", value="" if alvo["custo"] is None else f"{alvo['custo']:.2f}")
+        minimo = st.number_input("Estoque mínimo", min_value=0, step=1, value=int(alvo["estoque_minimo"]))
         if st.form_submit_button("Salvar alterações"):
-            ui.executar(svc.atualizar, ator.id, alvo["id"], categoria_id, barras, nome, preco, minimo, sucesso="Alterações salvas.")
-    st.caption("O novo preço vale para vendas futuras. Vendas já feitas mantêm o preço da época.")
+            ui.executar(svc.atualizar, ator.id, alvo["id"], categoria_id, barras, nome, preco, minimo, custo, sucesso="Alterações salvas.")
+    st.caption("Preço e custo novos valem daqui em diante. Vendas e compras já feitas mantêm o valor da época.")
 
     col_ativo, col_remover = st.columns(2)
     with col_ativo:

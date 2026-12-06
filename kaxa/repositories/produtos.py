@@ -2,7 +2,7 @@
 from kaxa.validacao import termo_busca
 
 # codigo não entra: é gerado pela sequência do banco e não muda
-_COLUNAS = ("categoria_id", "codigo_barras", "nome", "preco_venda", "estoque_minimo")
+_COLUNAS = ("categoria_id", "codigo_barras", "nome", "preco_venda", "estoque_minimo", "custo")
 
 
 def criar(conn, dados: dict) -> dict:

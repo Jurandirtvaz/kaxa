@@ -38,6 +38,7 @@ erDiagram
         text codigo_barras UK "opcional"
         text nome
         numeric preco_venda
+        numeric custo "opcional; custo atual"
         integer estoque_minimo
         boolean ativo
         timestamptz criado_em
