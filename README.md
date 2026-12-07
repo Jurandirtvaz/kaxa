@@ -68,7 +68,7 @@ Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/
 
 Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). Os serviços `produtos.buscar_para_venda` e `parceiros.buscar_clientes_para_venda` são a consulta que o PDV vai usar: só registros ativos e só os campos necessários ao balcão.
 
-**Testes mais rápidos:** com um PostgreSQL local, defina `KAXA_TEST_DATABASE_URL` (por exemplo `postgresql://postgres:senha@localhost:5432/postgres`). Sem ela, os testes usam o banco do `secrets.toml` em schema temporário.
+**Testes mais rápidos:** suba um PostgreSQL local com `docker compose up -d` e defina `KAXA_TEST_DATABASE_URL=postgresql://postgres:kaxa@localhost:5440/kaxa_teste` (PowerShell: `$env:KAXA_TEST_DATABASE_URL = "..."`). Sem a variável, os testes usam o banco do `secrets.toml` em schema temporário, bem mais lento.
 
 ## Estoque
 
