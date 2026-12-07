@@ -1,6 +1,6 @@
 # Kaxa — Caixa
 
-Terminal único, sessões (turnos) e movimentos físicos da gaveta. Tudo é função `CAIXA`, aberta a gestor e operador (menu *Caixa*). Pix e cartão não passam pela gaveta: o resumo por meio de pagamento entra com a venda, na etapa 09.
+Terminal único, sessões (turnos) e movimentos físicos da gaveta. Tudo é função `CAIXA`, aberta a gestor e operador (menu *Caixa*). Pix e cartão não passam pela gaveta: o resumo das vendas do turno por meio de pagamento aparece na tela e vem de [vendas.md](vendas.md).
 
 ## Modelo
 
@@ -17,8 +17,8 @@ Tipos de movimento e sinal:
 | `fundo_inicial` | + | — | — |
 | `suprimento` | + | — | obrigatório |
 | `sangria` | − | — | obrigatório |
-| `venda_dinheiro` | + | `venda_id` (etapa 09) | — |
-| `devolucao_dinheiro` | − | `venda_cancelamento_id` (etapa 09) | — |
+| `venda_dinheiro` | + | `venda_id` | — |
+| `devolucao_dinheiro` | − | `venda_cancelamento_id` | — |
 
 **Saldo esperado** = soma dos movimentos da sessão (`COALESCE(SUM(valor), 0)`). Não é guardado enquanto a sessão está aberta: é calculado a cada consulta. No fechamento o valor é gravado em `valor_esperado`.
 
@@ -54,7 +54,7 @@ Convenção do projeto: função pública abre a transação e autoriza; funçã
 
 Quem chama já autorizou a própria função (venda: `VENDA`; cancelamento: `CANCELAR_VENDA`) e deixa a exceção subir: a falha desfaz a venda inteira, inclusive o movimento da gaveta. Sessão fechada lança `RegraDeNegocio` sem gravar nada.
 
-`venda_id` e `venda_cancelamento_id` ainda não existem em `caixa_movimento`: a migração 009 acrescenta as duas colunas, a FK e o CHECK que liga cada uma ao seu tipo. Até lá o contrato valida tudo o que não depende do banco, e os testes cobrem fundo, suprimento e sangria.
+`venda_id` e `venda_cancelamento_id` foram acrescentadas a `caixa_movimento` pela migração 009, com a FK, o CHECK que liga cada coluna ao seu tipo e o UNIQUE parcial (uma entrada e uma devolução por documento). A venda e o cancelamento usam este contrato; detalhes em [vendas.md](vendas.md).
 
 ## Consultas
 

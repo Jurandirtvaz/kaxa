@@ -1,0 +1,84 @@
+# Kaxa — Vendas e PDV
+
+Venda de balcão, cancelamento pelo gestor, histórico e comprovante. Vender é a função `VENDA` (gestor e operador); cancelar é `CANCELAR_VENDA` (só gestor). A busca de produto usa `CONSULTA_PDV`.
+
+## O que uma venda grava
+
+Numa única transação, em `vendas.finalizar_na_transacao`:
+
+| Registro | Detalhe |
+| --- | --- |
+| `venda` | Sessão de caixa, cliente (opcional), total, `chave_idempotencia`, quem vendeu e quando. |
+| `venda_item` | Produto, quantidade, **preço histórico** e **custo histórico** (`custo_unitario`, copiado de `produto.custo`; fica nulo se o produto não tem custo). |
+| `pagamento` | Um meio por venda: `dinheiro`, `pix` ou `cartao`. Em dinheiro guarda o valor recebido e o banco calcula o troco. |
+| `estoque_movimento` | `saida_venda` por item, com origem `venda_id` e o saldo logo após o movimento. |
+| `caixa_movimento` | `venda_dinheiro` com o total, só quando o meio é dinheiro. |
+| `titulo` | A receber, categoria "Venda de mercadorias", descrição "Venda #id", vencimento hoje, `cliente_id` quando há cliente. |
+| `titulo_baixa` | Dinheiro e Pix já nascem **liquidados** (baixa do valor total). Cartão fica **a receber** até a liquidação manual. |
+
+Pix e cartão geram pagamento e título, mas não mexem na gaveta. O esperado da gaveta só soma o dinheiro.
+
+Exemplo do critério de aceite: caixa aberto com R$ 40, venda de 2 unidades a R$ 8 em dinheiro com R$ 20 recebidos → troco R$ 4, estoque 10 → 8, gaveta esperada R$ 56, título de R$ 16 liquidado.
+
+## Regras da finalização
+
+- **Preço no servidor.** O carrinho leva só `(produto_id, quantidade)`. O preço vem do cadastro no momento da venda; mudar o preço depois não altera vendas antigas.
+- **Itens.** Produto ativo, quantidade inteira maior que zero. O mesmo produto repetido soma as quantidades (um item por produto na venda).
+- **Estoque.** A saída usa `UPDATE ... WHERE quantidade >= n`: sem saldo, a venda inteira é recusada ("Estoque insuficiente de X: disponível n, pedido m") e nada é gravado. O CHECK `quantidade >= 0` do saldo é a última barreira.
+- **Dinheiro.** Exige valor recebido maior ou igual ao total. Pix e cartão ignoram valor recebido. A referência (NSU, id do Pix) é opcional.
+- **Caixa.** Exige sessão aberta, travada com `FOR UPDATE` no começo: o fechamento não passa no meio da venda.
+- **Tudo ou nada.** Qualquer falha desfaz venda, itens, pagamento, estoque, gaveta e título.
+- **Reenvio.** A página gera um UUID por carrinho e só o troca depois do sucesso. Se a chave já tem venda, o serviço devolve a original (`repetida = True`) sem gravar nada. A conferência é refeita depois de travar a sessão, para cobrir dois envios simultâneos; o UNIQUE em `venda.chave_idempotencia` é a rede de segurança.
+- **Cliente.** Opcional, deve estar ativo.
+
+Ordem de travas (a do MER): sessão de caixa → pedido → título → saldos de estoque em ordem de `produto_id`.
+
+## Cancelamento
+
+`vendas.cancelar(ator, venda_id, motivo, reembolso_confirmado)`, só gestor:
+
+1. Só durante o **turno de caixa em que a venda ocorreu**. Com o caixa daquele turno fechado, o cancelamento é recusado (e o banco repete a regra por trigger).
+2. Motivo obrigatório. Venda já cancelada não cancela de novo (`venda_cancelamento.venda_id` é UNIQUE e a venda é travada).
+3. **Título aberto** (cartão pendente): vira `cancelado`, sem reembolso.
+4. **Título liquidado** (dinheiro ou Pix): exige `reembolso_confirmado`, isto é, o gestor confirma que devolveu o valor ao cliente. Só então grava o `titulo_baixa` de **estorno** (valor copiado da baixa original, ligado ao cancelamento) e o título passa a `estornado`. O cancelamento guarda quem confirmou e quando.
+5. Repõe o estoque (`entrada_cancelamento`, origem `venda_cancelamento_id`, motivo da venda).
+6. Em dinheiro, lança `devolucao_dinheiro` na gaveta com o total.
+7. A venda passa a `cancelada` (estado final). Venda, itens e pagamento originais ficam preservados.
+
+## Tela
+
+Página *Vendas*, em duas abas:
+
+1. **Vender.** Se o caixa está fechado, avisa. Senão: busca por nome, código ou código de barras (código inteiro com um único resultado entra direto no carrinho, como um leitor faria); carrinho com quantidade editável, subtotal e total; meio de pagamento; valor recebido e **troco** em dinheiro; cliente opcional; **Finalizar venda**. Depois da venda, mostra o comprovante e *Nova venda*. Se o servidor recusar, o erro aparece e o carrinho e a chave são mantidos: tentar de novo não duplica nada.
+2. **Histórico.** Filtro por período e situação, totais das vendas concluídas, tabela e **comprovante** de qualquer venda. O gestor vê o formulário de cancelamento (com a confirmação do reembolso quando já foi recebido) enquanto o turno da venda está aberto.
+
+O comprovante é operacional, sem valor fiscal. A tela *Caixa* ganhou o resumo das vendas do turno por meio de pagamento, com a indicação de quais passam pela gaveta.
+
+## Regras no banco
+
+| Tabela | Restrição |
+| --- | --- |
+| `venda` | `chave_idempotencia` UNIQUE; `pedido_id` UNIQUE; CHECK `total > 0`; trigger barra INSERT em sessão não aberta, DELETE, e qualquer UPDATE que não seja `concluida → cancelada`. |
+| `venda_item` | UNIQUE (`venda_id`, `produto_id`); CHECK `quantidade > 0`, `preco_unitario > 0`, `custo_unitario >= 0`; `subtotal` gerado; trigger barra UPDATE e DELETE. |
+| `pagamento` | `venda_id` UNIQUE (um meio por venda); CHECK de meio; dinheiro exige `valor_recebido >= valor` e os outros meios não têm valor recebido; `troco` gerado; trigger barra UPDATE e DELETE. |
+| `venda_cancelamento` | `venda_id` UNIQUE; motivo não vazio; reembolso confirmado traz quem e quando juntos; trigger barra INSERT com a sessão da venda fechada, UPDATE e DELETE. |
+| `estoque_movimento` | Ganha `venda_id` e `venda_cancelamento_id`; exatamente uma origem entre as quatro; cada tipo exige a sua (`saida_venda` → `venda_id`, `entrada_cancelamento` → `venda_cancelamento_id`...). |
+| `caixa_movimento` | Ganha `venda_id` e `venda_cancelamento_id`; `venda_dinheiro` exige venda, `devolucao_dinheiro` exige cancelamento, os demais tipos não têm origem; UNIQUE parcial: uma entrada e uma devolução por documento. |
+| `titulo` | Ganha `venda_id` UNIQUE (um título por venda); só em título `receber`; no máximo uma origem entre compra e venda. |
+| `titulo_baixa` | Ganha `venda_cancelamento_id`, só em estorno e único. |
+| `pedido`, `pedido_item` | Criados já nesta migração para congelar o schema: tipo `orcamento` ou `pedido`, estados `aberto`, `convertido`, `cancelado`; triggers barram exclusão de pedido fechado e mudança nos itens de pedido não aberto. |
+
+## Consultas
+
+| Serviço | Retorna |
+| --- | --- |
+| `vendas.buscar_produtos(ator, busca)` | Produtos ativos com preço e saldo. Código e código de barras só casam por inteiro e vêm primeiro. |
+| `vendas.obter(ator, venda_id)` | Comprovante: venda, itens, pagamento (com troco), título e cancelamento. |
+| `vendas.listar(ator, inicio, fim, sessao_id, status)` | Histórico, mais recentes primeiro; `inicio` e `fim` são dias inclusivos no horário da loja. |
+| `vendas.resumo_por_meio(ator, sessao_id)` | Vendas concluídas do turno por meio de pagamento. |
+
+## Para as próximas etapas
+
+- `vendas.finalizar_na_transacao(conn, ator, sessao_id, itens, meio, chave, valor_recebido, referencia, cliente_id, pedido_id)` é a finalização única. Na conversão de pedido, `pedido_id` faz o serviço travar o pedido, exigir `aberto`, usar os itens e preços cotados dele, revalidar o estoque e marcá-lo `convertido`. A venda guarda o vínculo (`venda.pedido_id`, UNIQUE).
+- `financeiro` ganhou `quitar_na_transacao`, `cancelar_na_transacao` e `estornar_na_transacao`. A etapa 10 acrescenta as funções públicas, o painel de a pagar e a receber, e o fluxo realizado.
+- Limitações aceitas: quantidade inteira, um meio de pagamento por venda, um terminal, cancelamento só no turno da venda.
