@@ -6,6 +6,7 @@ from kaxa import auth, ui
 from kaxa.erros import AcessoNegado, RegraDeNegocio
 from kaxa.permissoes import Funcao
 from kaxa.services import caixa as svc
+from kaxa.services import vendas as svc_vendas
 
 ROTULO_STATUS = {"aberta": "Aberta", "fechada": "Fechada"}
 
@@ -19,6 +20,23 @@ def _movimentos(movimentos: list[dict]) -> None:
             "Valor": [ui.brl(m["valor"]) for m in movimentos],
             "Motivo": [m["motivo"] or "" for m in movimentos],
             "Responsável": [m["responsavel"] for m in movimentos],
+        }),
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def _vendas_por_meio(ator, sessao_id: int) -> None:
+    por_meio = svc_vendas.resumo_por_meio(ator.id, sessao_id)
+    if not por_meio:
+        return
+    st.markdown("**Vendas do turno por meio de pagamento**")
+    st.dataframe(
+        pd.DataFrame({
+            "Meio": [svc_vendas.ROTULO_MEIO[r["meio"]] for r in por_meio],
+            "Vendas": [r["vendas"] for r in por_meio],
+            "Total": [ui.brl(r["total"]) for r in por_meio],
+            "Na gaveta": ["Sim" if r["meio"] == "dinheiro" else "Não" for r in por_meio],
         }),
         hide_index=True,
         width="stretch",
@@ -83,6 +101,7 @@ def secao_aberta(ator, sessao: dict) -> None:
     with col_san:
         _movimento_manual(ator, sessao["id"], "Sangria", "sangria", svc.sangria, "Sangria registrada.")
 
+    _vendas_por_meio(ator, sessao["id"])
     _movimentos(resumo["movimentos"])
 
     st.divider()
