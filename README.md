@@ -85,3 +85,7 @@ Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e
 ## Vendas
 
 Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro. Regras em [docs/vendas.md](docs/vendas.md).
+
+## Financeiro
+
+Painel com **Total a pagar** e **Total a receber** (vencidos em destaque, por fornecedor e por cliente), pendências com baixa manual e trilha até a compra ou venda de origem, fluxo realizado por data da baixa, lançamento de despesa e receita avulsa, categorias e a conferência da gaveta, separada do fluxo (menu *Financeiro*, só gestor). Pedido de compra ainda não recebido aparece à parte e não é dívida. Regras em [docs/financeiro.md](docs/financeiro.md).
