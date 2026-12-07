@@ -33,6 +33,8 @@ else:
             st.Page("paginas/cadastros_fornecedores.py", title="Fornecedores"),
             st.Page("paginas/cadastros_clientes.py", title="Clientes"),
         ]
+    if perfil_pode(usuario.perfil, Funcao.CAIXA):
+        paginas["Caixa"] = [st.Page("paginas/caixa.py", title="Caixa")]
     if perfil_pode(usuario.perfil, Funcao.COMPRAS):
         paginas["Compras"] = [st.Page("paginas/compras.py", title="Compras")]
     if perfil_pode(usuario.perfil, Funcao.ESTOQUE):
