@@ -1,0 +1,20 @@
+# PostgreSQL local só para os testes (não é o banco do app).
+# Subir:   docker compose up -d
+# Parar:   docker compose down
+# A porta 5440 evita conflito com outros Postgres locais.
+services:
+  postgres-teste:
+    image: postgres:16
+    container_name: kaxa-pg
+    environment:
+      POSTGRES_PASSWORD: kaxa
+      POSTGRES_DB: kaxa_teste
+    ports:
+      - "5440:5432"
+    tmpfs:
+      - /var/lib/postgresql/data   # dados descartáveis: o conftest cria e apaga um schema por execução
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kaxa_teste"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
