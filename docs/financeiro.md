@@ -14,7 +14,7 @@ Contas a pagar e a receber, baixa manual, lançamento avulso, fluxo realizado e 
 | Seção | O que mostra |
 | --- | --- |
 | Painel | **Total a pagar** e **Total a receber** em aberto, com o vencido em destaque; agrupados por fornecedor e por cliente (título sem parceiro fica em "Sem vínculo"); pedidos de compra ainda não recebidos, à parte. |
-| Pendências e baixa | Lista filtrável por tipo, situação e vencidos (abertos primeiro, vencimento mais antigo no topo). Clicar numa linha abre o título com a trilha de baixa e estorno, a origem (compra, venda ou avulso) e o botão de baixa, com confirmação. |
+| Pendências e baixa | Lista filtrável por tipo, situação e vencidos (abertos primeiro, vencimento mais antigo no topo). O botão *Abrir* da linha abre o título com a trilha de baixa e estorno, a origem (compra, venda ou avulso) e o botão de baixa, com confirmação. |
 | Fluxo realizado | Entradas, saídas e saldo por **data da baixa**, resumo por dia e cada evento com a origem. |
 | Lançamento avulso | Despesa ou receita sem compra nem venda, com categoria, fornecedor ou cliente opcional, vencimento e opção "já pago/recebido hoje". |
 | Categorias | Cria e inativa categorias financeiras. |

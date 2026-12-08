@@ -158,17 +158,21 @@ def test_historico_e_cancelamento_pelo_gestor(contas, agua, monkeypatch):
     assert saldo(chefe, agua) == 10 and caixa.resumo(op.id, sessao["id"])["esperado"] == Decimal("40.00")
 
 
-def test_operador_nao_ve_o_historico_de_vendas(contas, agua, monkeypatch):
+def test_operador_ve_no_historico_so_as_proprias_vendas(contas, agua, monkeypatch):
     chefe, op = contas
     sessao = caixa.abrir(op.id, "40")
-    svc.finalizar(op.id, sessao["id"], [(agua["id"], 1)], "pix", svc.nova_chave())
+    minha = svc.finalizar(op.id, sessao["id"], [(agua["id"], 1)], "pix", svc.nova_chave())
+    do_gestor = svc.finalizar(chefe.id, sessao["id"], [(agua["id"], 2)], "pix", svc.nova_chave())
     at = abrir(monkeypatch)
-    assert not at.exception
-    assert [t.label for t in at.tabs] == ["Vender", "Orçamentos e pedidos"]
-    assert "Ver comprovante" not in [s.label for s in at.selectbox]
-    assert "Cancelar venda" not in [b.label for b in at.button]
-    with pytest.raises(AcessoNegado):
-        svc.listar(op.id)
+    assert not at.exception and not at.error
+    assert [t.label for t in at.tabs] == ["Vender", "Histórico", "Orçamentos e pedidos"]
+    assert any("só as vendas que você fez" in c.value for c in at.caption)
+    assert [f"#{v['id']}" for v in [minha]] == list(at.dataframe[0].value["Venda"])  # a venda do gestor não aparece
+    opcoes = next(s for s in at.selectbox if s.label == "Ver comprovante").options
+    assert len(opcoes) == 1 and f"#{minha['id']}" in opcoes[0] and f"#{do_gestor['id']}" not in opcoes[0]
+    assert "Cancelar venda" not in [b.label for b in at.button]  # cancelar continua só do gestor
+    assert [v["id"] for v in svc.listar(op.id)] == [minha["id"]]
+    assert {v["id"] for v in svc.listar(chefe.id)} == {minha["id"], do_gestor["id"]}
 
 
 def test_operador_so_abre_o_comprovante_das_proprias_vendas(contas, agua):
