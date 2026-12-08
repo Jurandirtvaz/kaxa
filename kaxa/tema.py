@@ -65,6 +65,11 @@ h5, [data-testid="stMarkdownContainer"] h5 { font-weight: 600 !important; }
   background: var(--kx-grafite-2); border: 1px solid var(--kx-grafite-3);
 }
 .st-key-chip_usuario p { margin: 0; line-height: 1.25; }
+.st-key-chip_usuario [data-testid="stPageLink-NavLink"] { padding: 0; background: transparent !important; }
+.st-key-chip_usuario [data-testid="stPageLink-NavLink"] p { font-weight: 800; font-size: 1rem; }
+.st-key-chip_usuario [data-testid="stPageLink-NavLink"]:hover p { color: var(--kx-lima); }
+.st-key-chip_usuario:hover { border-color: var(--kx-lima-escuro); }
+[data-testid="stSidebarNavLink"][href$="/perfil"] { display: none; }  /* a página abre pelo cartão do usuário */
 .kx-perfil {
   display: inline-block; margin-top: .35rem; padding: .1rem .55rem; border-radius: 999px;
   font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
@@ -218,9 +223,10 @@ def aplicar() -> None:
     st.html(f"<style>{CSS}</style>")
 
 
-def lateral(usuario) -> None:
-    """Logo no topo da lateral (ícone quando recolhida) e o cartão de quem está logado, no fim."""
+def lateral(usuario, pagina_perfil) -> None:
+    """Logo no topo da lateral (ícone quando recolhida) e o cartão de quem está logado, no fim.
+    O nome no cartão é o link para a página "Meu perfil"."""
     st.logo(LOGO, icon_image=ICONE, size="large")
     with st.sidebar.container(key="chip_usuario"):
-        st.markdown(f"**{usuario.nome}**")
+        st.page_link(pagina_perfil, label=usuario.nome, icon=":material/account_circle:", help="Ver meu perfil")
         st.html(f'<span class="kx-perfil">{usuario.perfil}</span>')

@@ -24,3 +24,10 @@ def test_entrada_mostra_o_botao_de_login_dentro_do_cartao(monkeypatch):
     assert not at.exception
     assert "Entrar com Google" in [b.label for b in at.button]
 
+
+def test_perfil_abre_pelo_cartao_do_usuario_e_sai_do_menu():
+    app = (RAIZ / "app.py").read_text(encoding="utf-8")
+    assert 'title="Meu perfil", url_path="perfil"' in app
+    # o page_link do cartão só enxerga páginas já registradas: a lateral vem depois do st.navigation
+    assert app.index("st.navigation(") < app.index("tema.lateral(")
+    assert 'href$="/perfil"' in tema.CSS  # a entrada some do menu lateral

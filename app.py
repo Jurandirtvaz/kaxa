@@ -26,7 +26,9 @@ if ident is None:
 elif usuario is None or not usuario.ativo:
     paginas = [st.Page("paginas/acesso_negado.py", title="Acesso negado", default=True)]
 else:
-    paginas = {"": [st.Page("paginas/identificacao.py", title="Identificação", default=True)]}
+    # "Meu perfil" não aparece no menu: abre pelo cartão do usuário, no fim da lateral (tema.lateral).
+    pagina_perfil = st.Page("paginas/identificacao.py", title="Meu perfil", url_path="perfil")
+    paginas = {"": [pagina_perfil]}
     if perfil_pode(usuario.perfil, Funcao.CADASTROS):
         paginas["Cadastros"] = [
             st.Page("paginas/cadastros_produtos.py", title="Produtos"),
@@ -34,8 +36,8 @@ else:
             st.Page("paginas/cadastros_fornecedores.py", title="Fornecedores"),
             st.Page("paginas/cadastros_clientes.py", title="Clientes"),
         ]
-    if perfil_pode(usuario.perfil, Funcao.VENDA):
-        paginas["Vendas"] = [st.Page("paginas/vendas.py", title="Vendas")]
+    if perfil_pode(usuario.perfil, Funcao.VENDA):  # gestor e operador: é a tela inicial
+        paginas["Vendas"] = [st.Page("paginas/vendas.py", title="Vendas", default=True)]
     if perfil_pode(usuario.perfil, Funcao.CAIXA):
         paginas["Caixa"] = [st.Page("paginas/caixa.py", title="Caixa")]
     if perfil_pode(usuario.perfil, Funcao.COMPRAS):
@@ -50,6 +52,7 @@ else:
     if perfil_pode(usuario.perfil, Funcao.USUARIOS):
         paginas["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
 
+navegacao = st.navigation(paginas)  # antes da lateral: o page_link do perfil só enxerga páginas já registradas
 if usuario is not None and usuario.ativo:
-    tema.lateral(usuario)
-st.navigation(paginas).run()
+    tema.lateral(usuario, pagina_perfil)
+navegacao.run()
