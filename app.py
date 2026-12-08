@@ -33,6 +33,19 @@ else:
             st.Page("paginas/cadastros_fornecedores.py", title="Fornecedores"),
             st.Page("paginas/cadastros_clientes.py", title="Clientes"),
         ]
+    if perfil_pode(usuario.perfil, Funcao.VENDA):
+        paginas["Vendas"] = [st.Page("paginas/vendas.py", title="Vendas")]
+    if perfil_pode(usuario.perfil, Funcao.CAIXA):
+        paginas["Caixa"] = [st.Page("paginas/caixa.py", title="Caixa")]
+    if perfil_pode(usuario.perfil, Funcao.COMPRAS):
+        paginas["Compras"] = [st.Page("paginas/compras.py", title="Compras")]
+    if perfil_pode(usuario.perfil, Funcao.FINANCEIRO):
+        paginas["Financeiro"] = [st.Page("paginas/financeiro.py", title="Financeiro")]
+    if perfil_pode(usuario.perfil, Funcao.ESTOQUE):
+        paginas["Estoque"] = [
+            st.Page("paginas/estoque_saldos.py", title="Saldos e histórico"),
+            st.Page("paginas/estoque_inventario.py", title="Inventário"),
+        ]
     if perfil_pode(usuario.perfil, Funcao.USUARIOS):
         paginas["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
 

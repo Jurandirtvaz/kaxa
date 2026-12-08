@@ -220,7 +220,7 @@ erDiagram
         numeric valor "com sinal: + entra na gaveta, - sai"
         bigint venda_id FK "opcional"
         bigint venda_cancelamento_id FK "opcional"
-        text motivo "opcional"
+        text motivo "opcional; obrigatório em suprimento e sangria"
         bigint criado_por FK
         timestamptz criado_em
     }
@@ -314,8 +314,8 @@ erDiagram
 | categoria_financeira | índice UNIQUE sobre `lower(btrim(nome))`; UNIQUE (`id`, `tipo`); CHECK `tipo`; CHECK `btrim(nome) <> ''` | Lista controlada: "Energia", "energia" e " Energia " são o mesmo nome e o banco aceita só um. Um UNIQUE simples em `nome` não bastaria, porque compara texto exato. O UNIQUE (`id`, `tipo`) permite a FK composta abaixo. |
 | titulo | `compra_id` UNIQUE; `venda_id` UNIQUE; CHECK `num_nonnulls(compra_id, venda_id) <= 1`; CHECK `compra_id IS NULL OR tipo = 'pagar'`; CHECK `venda_id IS NULL OR tipo = 'receber'`; CHECK `valor > 0`; CHECK `fornecedor_id IS NULL OR tipo = 'pagar'` e `cliente_id IS NULL OR tipo = 'receber'`; `descricao` e `categoria_financeira_id` NOT NULL; FK (`categoria_financeira_id`, `tipo`) → `categoria_financeira` (`id`, `tipo`) | Um título por origem: repetir o recebimento não duplica a conta. Título sem origem é lançamento manual do gestor. A FK composta impede classificar uma conta a pagar com categoria de receita. Títulos de compra e venda recebem descrição e categoria automáticas. |
 | titulo_baixa | CHECK `valor > 0`; UNIQUE parcial (`titulo_id`) WHERE `tipo = 'baixa'`; UNIQUE parcial (`titulo_id`) WHERE `tipo = 'estorno'` | No MVP a quitação é integral: no máximo uma baixa e um estorno. O valor não é digitado: a baixa copia `titulo.valor` e o estorno copia o valor da baixa original, na mesma transação e com o título travado (ver §8). |
-| caixa_sessao | UNIQUE parcial (`terminal_id`) WHERE `status = 'aberta'`; CHECK `fundo_inicial >= 0` | Um caixa aberto por terminal. |
-| caixa_movimento | CHECK `valor <> 0`; CHECK sinal coerente com `tipo` (sangria e devolução negativos) | Saldo esperado = `COALESCE(SUM(valor), 0)` da sessão. Abertura com fundo zero não cria movimento. |
+| caixa_sessao | UNIQUE parcial (`terminal_id`) WHERE `status = 'aberta'`; CHECK `fundo_inicial >= 0`; CHECK de fechamento (aberta sem dados de fechamento; fechada com todos e `diferenca = valor_contado - valor_esperado`); trigger barra DELETE e UPDATE de sessão fechada | Um caixa aberto por terminal. Sessão fechada é definitiva. |
+| caixa_movimento | CHECK `valor <> 0`; CHECK sinal coerente com `tipo` (sangria e devolução negativos); CHECK `motivo` preenchido em suprimento e sangria; trigger barra INSERT em sessão não aberta e UPDATE/DELETE | Saldo esperado = `COALESCE(SUM(valor), 0)` da sessão. Abertura com fundo zero não cria movimento. Sessão fechada rejeita movimentos. Detalhes em [caixa.md](caixa.md). |
 | venda | `chave_idempotencia` UNIQUE; `pedido_id` UNIQUE; CHECK `total > 0` | Duplo clique e reenvio retornam a mesma venda; pedido vira no máximo uma venda. |
 | venda_item | UNIQUE (`venda_id`, `produto_id`); CHECK `quantidade > 0`; `subtotal` GENERATED AS (`quantidade * preco_unitario`) | Preço histórico congelado. |
 | pagamento | `venda_id` UNIQUE; CHECK `meio`; CHECK `meio <> 'dinheiro' OR (valor_recebido IS NOT NULL AND valor_recebido >= valor)`; CHECK `meio = 'dinheiro' OR valor_recebido IS NULL`; `troco` GENERATED AS (`valor_recebido - valor`) | Um meio por venda. Em CHECK, uma comparação com NULL resulta em NULL e o PostgreSQL aceita a linha; por isso o `IS NOT NULL` explícito. Troco calculado pelo banco. |
@@ -377,7 +377,7 @@ Duas transações que seguem a mesma ordem esperam uma pela outra em vez de entr
 
 **Suprimento e sangria**
 1. `SELECT ... FROM caixa_sessao WHERE id = %s FOR UPDATE` e exige `status = 'aberta'`. Sem a trava, o caixa poderia ser fechado entre a verificação e o `INSERT`, e o movimento ficaria fora do valor esperado.
-2. `INSERT` em `caixa_movimento` (`suprimento` com `+valor`, `sangria` com `-valor`) e motivo.
+2. `INSERT` em `caixa_movimento` (`suprimento` com `+valor`, `sangria` com `-valor`) e motivo obrigatório. Na sangria, o valor não pode passar do esperado lido sob a trava.
 
 **Receber compra**
 1. `SELECT ... FROM compra WHERE id = %s FOR UPDATE`. Se `status = 'recebida'`, retorna sem fazer nada (repetição segura).
@@ -453,8 +453,8 @@ Conferência com os critérios de aceite: venda em dinheiro `+16`, estorno do ca
 | `005_custo_produto.sql` | `produto.custo` | 05 |
 | `006_estoque.sql` | `local_estoque` (com local padrão), `estoque_saldo`, `inventario`, `inventario_item`, `estoque_movimento` | 06 |
 | `007_compras.sql` | `compra`, `compra_item`, `categoria_financeira` (com categorias padrão), `titulo` (com `fornecedor_id` e `cliente_id` opcionais), `titulo_baixa`; trigger de documento fechado em compra; adiciona `compra_id` em `estoque_movimento` | 07 |
-| `008_caixa.sql` | `terminal` (com terminal padrão), `caixa_sessao`, `caixa_movimento` | 08 |
-| `009_vendas.sql` | `pedido`, `pedido_item`, `venda`, `venda_item` (com `custo_unitario`), `pagamento`, `venda_cancelamento`; trigger de documento fechado em pedido; adiciona `venda_id`/`venda_cancelamento_id` nas tabelas de movimento e título | 09 |
+| `008_caixa.sql` | `terminal` (com terminal padrão), `caixa_sessao`, `caixa_movimento` (sem `venda_id` e `venda_cancelamento_id`, que a 009 acrescenta); triggers de sessão fechada e de movimento imutável | 08 |
+| `009_vendas.sql` | `pedido`, `pedido_item`, `venda`, `venda_item` (com `custo_unitario`), `pagamento`, `venda_cancelamento`; trigger de documento fechado em pedido; adiciona `venda_id`/`venda_cancelamento_id` nas tabelas de movimento (estoque e caixa) e título, com o CHECK que liga cada coluna ao tipo do movimento de caixa | 09 |
 | `010_relatorios.sql` | Views para o dashboard da 2ª VA | 2ª VA |
 
 As colunas de origem entram junto com a tabela de origem. Por isso a migração que cria a origem também refaz o CHECK `num_nonnulls` de `estoque_movimento`.

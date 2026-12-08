@@ -68,4 +68,24 @@ Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/
 
 Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). Os serviços `produtos.buscar_para_venda` e `parceiros.buscar_clientes_para_venda` são a consulta que o PDV vai usar: só registros ativos e só os campos necessários ao balcão.
 
-**Testes mais rápidos:** com um PostgreSQL local, defina `KAXA_TEST_DATABASE_URL` (por exemplo `postgresql://postgres:senha@localhost:5432/postgres`). Sem ela, os testes usam o banco do `secrets.toml` em schema temporário.
+**Testes mais rápidos:** suba um PostgreSQL local com `docker compose up -d` e defina `KAXA_TEST_DATABASE_URL=postgresql://postgres:kaxa@localhost:5440/kaxa_teste` (PowerShell: `$env:KAXA_TEST_DATABASE_URL = "..."`). Sem a variável, os testes usam o banco do `secrets.toml` em schema temporário, bem mais lento.
+
+## Estoque
+
+Saldo por produto, histórico de movimentos e inventário por contagem, só para o gestor (menu *Estoque*). Regras, modelo e o serviço que compras e vendas usam para lançar entradas e saídas em [docs/estoque.md](docs/estoque.md). O fuso da loja (America/Recife) fica em `kaxa/relogio.py`.
+
+## Caixa
+
+Abertura com fundo inicial, suprimento, sangria, conferência do esperado e fechamento com valor contado e diferença, para gestor e operador (menu *Caixa*). O terminal aceita uma única sessão aberta e sessão fechada rejeita novos movimentos. O serviço também expõe o contrato que a venda usa para lançar o dinheiro da gaveta. Regras em [docs/caixa.md](docs/caixa.md).
+
+## Compras
+
+Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e cancelamento, só para o gestor (menu *Compras*). A lista de compras filtra por fornecedor e situação e abre o detalhe ao clicar na linha. Receber soma no estoque, atualiza o custo do produto e gera a conta a pagar na mesma transação. Regras em [docs/compras.md](docs/compras.md).
+
+## Vendas
+
+Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro. A aba *Orçamentos e pedidos* cria, lista, cancela e converte documentos em venda pelo caixa aberto, com o preço cotado preservado e o vínculo guardado; criar um documento não mexe em estoque nem financeiro e a conversão acontece uma única vez. Regras em [docs/vendas.md](docs/vendas.md).
+
+## Financeiro
+
+Painel com **Total a pagar** e **Total a receber** (vencidos em destaque, por fornecedor e por cliente), pendências com baixa manual e trilha até a compra ou venda de origem, fluxo realizado por data da baixa, lançamento de despesa e receita avulsa, categorias e a conferência da gaveta, separada do fluxo (menu *Financeiro*, só gestor). Pedido de compra ainda não recebido aparece à parte e não é dívida. Regras em [docs/financeiro.md](docs/financeiro.md).

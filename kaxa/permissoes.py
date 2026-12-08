@@ -22,6 +22,7 @@ class Funcao(str, Enum):
     CAIXA = "caixa"                  # abrir, suprimento, sangria, fechar
     VENDA = "venda"                  # vender, pedido/orçamento, comprovante
     CANCELAR_VENDA = "cancelar_venda"
+    HISTORICO_VENDAS = "historico_vendas"  # ver as vendas de todos; o operador só vê as próprias
     FINANCEIRO = "financeiro"        # títulos, baixas, estornos, fluxo
     DASHBOARD = "dashboard"          # indicadores da 2ª VA
 
@@ -35,6 +36,7 @@ MATRIZ: dict[Funcao, frozenset[str]] = {
     Funcao.CAIXA: frozenset({GESTOR, OPERADOR}),
     Funcao.VENDA: frozenset({GESTOR, OPERADOR}),
     Funcao.CANCELAR_VENDA: frozenset({GESTOR}),
+    Funcao.HISTORICO_VENDAS: frozenset({GESTOR}),
     Funcao.FINANCEIRO: frozenset({GESTOR}),
     Funcao.DASHBOARD: frozenset({GESTOR}),
 }
