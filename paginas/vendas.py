@@ -1,5 +1,5 @@
 """Vendas (gestor e operador): balcão com busca, carrinho, pagamento e troco; comprovante; histórico e
-cancelamento pelo gestor."""
+cancelamento pelo gestor (o histórico é só do gestor); orçamentos e pedidos (não mexem em estoque nem financeiro) convertidos em venda."""
 from decimal import Decimal
 
 import pandas as pd
@@ -10,9 +10,11 @@ from kaxa.erros import AcessoNegado, RegraDeNegocio
 from kaxa.permissoes import Funcao, perfil_pode
 from kaxa.services import caixa
 from kaxa.services import parceiros as svc_parceiros
+from kaxa.services import pedidos as svc_pedidos
 from kaxa.services import vendas as svc
 
 ROTULO_STATUS = {"concluida": "Concluída", "cancelada": "Cancelada"}
+ROTULO_STATUS_PEDIDO = {"aberto": "Aberto", "convertido": "Convertido em venda", "cancelado": "Cancelado"}
 ROTULO_TITULO = {"aberto": "A receber", "liquidado": "Recebido", "cancelado": "Cancelado", "estornado": "Estornado"}
 
 
@@ -22,6 +24,9 @@ def _estado() -> None:
     st.session_state.setdefault("carrinho", {})
     st.session_state.setdefault("chave_venda", svc.nova_chave())
     st.session_state.setdefault("geracao", 0)
+    st.session_state.setdefault("carrinho_ped", {})
+    st.session_state.setdefault("geracao_ped", 0)
+    st.session_state.setdefault("chaves_conv", {})
 
 
 def _k(nome: str) -> str:
@@ -279,6 +284,243 @@ def aba_historico(ator) -> None:
             _cancelar(ator, venda, caixa.sessao_atual(ator.id))
 
 
+# ---- orçamentos e pedidos
+
+ABA_PEDIDOS = "Orçamentos e pedidos"
+
+
+def _voltar_para_pedidos() -> None:
+    """A página recarrega depois de cada ação; sem isto o Streamlit volta para a primeira aba."""
+    st.session_state["_aba_destino"] = ABA_PEDIDOS
+
+
+def _kp(nome: str) -> str:
+    return f"ped_{nome}_{st.session_state['geracao_ped']}"
+
+
+def _adicionar_ped(produto: dict) -> None:
+    carrinho = st.session_state["carrinho_ped"]
+    item = carrinho.get(produto["id"])
+    quantidade = (item["quantidade"] if item else 0) + 1
+    carrinho[produto["id"]] = {"produto": produto, "quantidade": quantidade}
+    st.session_state[_kp(f"qtd_{produto['id']}")] = quantidade
+
+
+def _remover_ped(produto_id: int) -> None:
+    st.session_state["carrinho_ped"].pop(produto_id, None)
+    st.session_state.pop(_kp(f"qtd_{produto_id}"), None)
+
+
+def _novo_documento() -> None:
+    st.session_state["carrinho_ped"] = {}
+    st.session_state["geracao_ped"] += 1
+
+
+def _secao_novo_documento(ator) -> None:
+    """Monta o documento: produtos, tipo, cliente e observação. O preço cotado é o do cadastro agora e fica
+    congelado no documento. O serviço não toca em estoque, gaveta nem financeiro."""
+    st.markdown("**Novo orçamento ou pedido**")
+    termo = st.text_input(
+        "Buscar produto por nome, código ou código de barras", key=_kp("busca"), placeholder="Digite e tecle Enter",
+    )
+    if termo.strip():
+        achados = svc.buscar_produtos(ator.id, termo)
+        if not achados:
+            st.info("Nenhum produto ativo encontrado.")
+        for produto in achados:
+            col_nome, col_preco, col_botao = st.columns([5, 2, 2], vertical_alignment="center")
+            col_nome.write(f"{produto['nome']}  \n:gray[código {produto['codigo']}]")
+            col_preco.write(ui.brl(produto["preco_venda"]))
+            col_botao.button("Adicionar", key=_kp(f"add_{produto['id']}"), on_click=_adicionar_ped, args=(produto,))
+
+    carrinho = st.session_state["carrinho_ped"]
+    if not carrinho:
+        st.info("Nenhum item. Busque um produto para começar.")
+        return
+    total = Decimal("0")
+    for produto_id, item in list(carrinho.items()):
+        produto = item["produto"]
+        col_nome, col_qtd, col_sub, col_botao = st.columns([4, 2, 2, 1], vertical_alignment="center")
+        col_nome.write(f"{produto['nome']}  \n:gray[{ui.brl(produto['preco_venda'])} cada]")
+        item["quantidade"] = int(col_qtd.number_input(
+            "Quantidade", min_value=1, max_value=1_000_000, step=1, value=item["quantidade"],
+            key=_kp(f"qtd_{produto_id}"), label_visibility="collapsed",
+        ))
+        subtotal = item["quantidade"] * produto["preco_venda"]
+        total += subtotal
+        col_sub.write(ui.brl(subtotal))
+        col_botao.button("✕", key=_kp(f"del_{produto_id}"), on_click=_remover_ped, args=(produto_id,), help="Remover")
+    st.metric("Total cotado", ui.brl(total))
+
+    tipo = st.radio(
+        "Tipo", svc_pedidos.TIPOS, format_func=svc_pedidos.ROTULO_TIPO.get, horizontal=True, key=_kp("tipo"),
+    )
+    busca_cliente = st.text_input("Cliente (opcional): buscar por nome ou documento", key=_kp("busca_cliente"))
+    cliente_id = None
+    if busca_cliente.strip():
+        clientes = svc_parceiros.buscar_clientes_para_venda(ator.id, busca_cliente)
+        if clientes:
+            escolhido = st.selectbox(
+                "Cliente", clientes, format_func=lambda c: c["nome"], index=None, key=_kp("cliente"),
+                placeholder="Escolha o cliente",
+            )
+            cliente_id = escolhido["id"] if escolhido else None
+        else:
+            st.caption("Nenhum cliente ativo encontrado.")
+    observacao = st.text_input("Observação (opcional)", key=_kp("obs"), max_chars=300)
+    st.caption("Não baixa estoque, não mexe na gaveta e não gera título: isso só acontece ao converter em venda.")
+    if st.button(f"Criar {svc_pedidos.ROTULO_TIPO[tipo].lower()}", type="primary", key=_kp("criar")):
+        itens = [(pid, item["quantidade"]) for pid, item in carrinho.items()]
+        try:
+            documento = svc_pedidos.criar(ator.id, tipo, itens, cliente_id, observacao)
+        except (RegraDeNegocio, AcessoNegado) as erro:
+            st.error(str(erro))
+            return
+        _novo_documento()
+        _voltar_para_pedidos()
+        st.session_state["_aviso"] = f"{svc_pedidos.ROTULO_TIPO[tipo]} #{documento['id']} criado."
+        st.rerun()
+
+
+def _converter(ator, documento: dict, sessao: dict | None) -> None:
+    """Converte pela finalização do PDV, no caixa aberto. A chave de idempotência é uma por documento e só
+    sai da sessão depois do sucesso: reenviar não duplica a venda."""
+    st.markdown("**Converter em venda**")
+    if sessao is None:
+        st.warning("O caixa está fechado. Abra o caixa no menu Caixa para converter em venda.")
+        return
+    pid = documento["id"]
+    meio = st.radio(
+        "Meio de pagamento", svc.MEIOS, format_func=svc.ROTULO_MEIO.get, horizontal=True, key=f"conv_meio_{pid}",
+        label_visibility="collapsed",
+    )
+    recebido = None
+    referencia = None
+    pode = True
+    if meio == "dinheiro":
+        recebido = st.number_input(
+            "Valor recebido (R$)", min_value=0.0, step=0.01, format="%.2f", value=None, key=f"conv_recebido_{pid}",
+        )
+        if recebido is None:
+            pode = False
+        else:
+            troco = Decimal(f"{recebido:.2f}") - documento["total"]
+            if troco < 0:
+                st.warning(f"Faltam {ui.brl(-troco)}.")
+                pode = False
+            else:
+                st.metric("Troco", ui.brl(troco))
+    else:
+        referencia = st.text_input(
+            "Referência (opcional)", key=f"conv_ref_{pid}", max_chars=60,
+            placeholder="NSU do cartão ou identificação do Pix",
+        )
+    st.caption("Os preços cotados no documento valem na venda, mesmo que o cadastro tenha mudado. O estoque é conferido agora.")
+    if st.button("Converter em venda", type="primary", disabled=not pode, key=f"conv_{pid}"):
+        chave = st.session_state["chaves_conv"].setdefault(pid, svc.nova_chave())
+        try:
+            venda = svc_pedidos.converter(
+                ator.id, pid, sessao["id"], meio, chave, f"{recebido:.2f}" if recebido is not None else None, referencia,
+            )
+        except (RegraDeNegocio, AcessoNegado) as erro:
+            st.error(str(erro))  # a chave fica: tentar de novo não duplica nada
+            return
+        st.session_state["chaves_conv"].pop(pid, None)
+        st.session_state["venda_convertida"] = venda["id"]
+        _voltar_para_pedidos()
+        st.rerun()
+
+
+def _detalhe_documento(ator, pedido_id: int) -> None:
+    documento = svc_pedidos.obter(ator.id, pedido_id)
+    rotulo = svc_pedidos.ROTULO_TIPO[documento["tipo"]]
+    st.markdown(f"##### {rotulo} #{documento['id']} · {ROTULO_STATUS_PEDIDO[documento['status']]}")
+    st.caption(
+        f"Criado em {ui.data_hora_br(documento['criado_em'])} por {documento['criado_por_nome']}"
+        + (f" · Cliente: {documento['cliente_nome']}" if documento["cliente_nome"] else "")
+    )
+    if documento["observacao"]:
+        st.write(f"Observação: {documento['observacao']}")
+    st.dataframe(
+        pd.DataFrame({
+            "Produto": [i["produto_nome"] for i in documento["itens"]],
+            "Qtd": [i["quantidade"] for i in documento["itens"]],
+            "Preço cotado": [ui.brl(i["preco_unitario"]) for i in documento["itens"]],
+            "Subtotal": [ui.brl(i["subtotal"]) for i in documento["itens"]],
+        }),
+        hide_index=True,
+        width="stretch",
+    )
+    st.metric("Total cotado", ui.brl(documento["total"]))
+
+    if documento["status"] == "convertido":
+        st.success(f"Convertido na venda #{documento['venda_id']}.")
+        try:
+            comprovante(svc.obter(ator.id, documento["venda_id"]))
+        except AcessoNegado:
+            pass  # o operador só abre comprovante de venda feita por ele; a venda pode ter sido de um gestor
+    elif documento["status"] == "cancelado":
+        st.info(f"Cancelado em {ui.data_hora_br(documento['atualizado_em'])}.")
+    else:
+        _converter(ator, documento, caixa.sessao_atual(ator.id))
+        st.divider()
+        if st.button(f"Cancelar {rotulo.lower()}", key=f"cancelar_ped_{pedido_id}"):
+            _voltar_para_pedidos()
+            ui.executar(svc_pedidos.cancelar, ator.id, pedido_id, sucesso=f"{rotulo} #{pedido_id} cancelado.")
+
+
+def aba_pedidos(ator) -> None:
+    convertida = st.session_state.get("venda_convertida")
+    if convertida:
+        st.success("Convertido em venda.")
+        comprovante(svc.obter(ator.id, convertida))
+        if st.button("Fechar comprovante", key="fechar_conversao"):
+            st.session_state.pop("venda_convertida")
+            _voltar_para_pedidos()
+            st.rerun()
+        st.divider()
+    _secao_novo_documento(ator)
+    st.divider()
+
+    st.markdown("**Orçamentos e pedidos**" if perfil_pode(ator.perfil, Funcao.HISTORICO_VENDAS) else "**Meus orçamentos e pedidos**")
+    col_a, col_b = st.columns(2)
+    situacao = col_a.selectbox(
+        "Situação", [None, *svc_pedidos.STATUS], index=1, key="ped_filtro_situacao",
+        format_func=lambda s: "Todas" if s is None else ROTULO_STATUS_PEDIDO[s],
+    )
+    tipo = col_b.selectbox(
+        "Tipo", [None, *svc_pedidos.TIPOS], key="ped_filtro_tipo",
+        format_func=lambda t: "Todos" if t is None else svc_pedidos.ROTULO_TIPO[t],
+    )
+    try:
+        documentos = svc_pedidos.listar(ator.id, situacao, tipo)
+    except RegraDeNegocio as erro:
+        st.error(str(erro))
+        return
+    if not documentos:
+        st.info("Nenhum orçamento ou pedido com esse filtro.")
+        return
+    st.dataframe(
+        pd.DataFrame({
+            "Nº": [f"#{d['id']}" for d in documentos],
+            "Tipo": [svc_pedidos.ROTULO_TIPO[d["tipo"]] for d in documentos],
+            "Situação": [ROTULO_STATUS_PEDIDO[d["status"]] for d in documentos],
+            "Criado em": [ui.data_hora_br(d["criado_em"]) for d in documentos],
+            "Cliente": [d["cliente_nome"] or "" for d in documentos],
+            "Itens": [d["qtd_itens"] for d in documentos],
+            "Total": [ui.brl(d["total"]) for d in documentos],
+        }),
+        hide_index=True,
+        width="stretch",
+    )
+    escolhido = st.selectbox(
+        "Abrir documento", documentos, index=None, placeholder="Escolha um orçamento ou pedido", key="ped_escolhido",
+        format_func=lambda d: f"{svc_pedidos.ROTULO_TIPO[d['tipo']]} #{d['id']} · {ui.data_hora_br(d['criado_em'])} · {ui.brl(d['total'])}",
+    )
+    if escolhido:
+        _detalhe_documento(ator, escolhido["id"])
+
+
 # ---- página
 
 ator = auth.exigir_acesso(Funcao.VENDA)
@@ -286,8 +528,13 @@ st.title("Vendas")
 ui.mostrar_aviso()
 _estado()
 
-tab_vender, tab_historico = st.tabs(["Vender", "Histórico"])
-with tab_vender:
+# O histórico mostra as vendas de todos: só o gestor. O operador vê o comprovante da venda que acabou de fazer.
+abas = ["Vender", *(["Histórico"] if perfil_pode(ator.perfil, Funcao.HISTORICO_VENDAS) else []), ABA_PEDIDOS]
+tabs = dict(zip(abas, st.tabs(abas, default=st.session_state.pop("_aba_destino", None))))
+with tabs["Vender"]:
     aba_vender(ator)
-with tab_historico:
-    aba_historico(ator)
+if "Histórico" in tabs:
+    with tabs["Histórico"]:
+        aba_historico(ator)
+with tabs[ABA_PEDIDOS]:
+    aba_pedidos(ator)

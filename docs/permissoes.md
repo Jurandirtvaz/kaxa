@@ -24,7 +24,8 @@ Definida em [kaxa/permissoes.py](../kaxa/permissoes.py) (`MATRIZ`). Gestor tem t
 | Estoque (saldo, histórico, inventário) | ✔ | |
 | Compras e recebimento | ✔ | |
 | Caixa (abrir, suprimento, sangria, fechar) | ✔ | ✔ |
-| Vendas e pedidos | ✔ | ✔ |
+| Vendas e pedidos (o operador só vê e mexe nos próprios) | ✔ | ✔ |
+| Histórico de todas as vendas | ✔ | |
 | Cancelar venda | ✔ | |
 | Financeiro | ✔ | |
 | Dashboard | ✔ | |
