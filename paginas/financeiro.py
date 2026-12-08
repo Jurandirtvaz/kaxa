@@ -133,7 +133,7 @@ def _detalhe(ator, titulo_id: int) -> None:
 
 POR_PAGINA = 20
 CABECALHO = ("Título", "Tipo", "Descrição", "Parceiro", "Origem", "Valor", "Vencimento", "Situação", "")
-LARGURAS = [1, 1.2, 3, 2.4, 1.8, 1.6, 1.6, 1.6, 1.4]
+LARGURAS = [1, 1.6, 2.8, 2.3, 1.8, 1.6, 1.7, 1.6, 1.4]
 
 
 def _abrir_titulo(titulo_id: int) -> None:
@@ -171,7 +171,7 @@ def secao_pendencias(ator) -> None:
         for t in titulos[:exibidos]:
             col = st.columns(LARGURAS, vertical_alignment="center")
             col[0].markdown(f"**#{t['id']}**")
-            col[1].write(ROTULO_TIPO[t["tipo"]])
+            col[1].html(f'<span class="kx-nowrap">{ROTULO_TIPO[t["tipo"]]}</span>')
             col[2].write(t["descricao"])
             col[3].write(_parceiro(t))
             col[4].write(_origem(t))
