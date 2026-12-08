@@ -1,11 +1,12 @@
 import psycopg
 import streamlit as st
 
-from kaxa import auth
+from kaxa import auth, tema
 from kaxa.erros import AcessoNegado
 from kaxa.permissoes import Funcao, perfil_pode
 
-st.set_page_config(page_title="Kaxa", page_icon="🛒", layout="wide")
+st.set_page_config(page_title="Kaxa", page_icon=tema.ICONE, layout="wide")
+tema.aplicar()
 
 # Navegação montada a cada execução a partir do cadastro no banco. Páginas fora da lista
 # não são alcançáveis por URL; mesmo assim cada página chama auth.exigir_acesso().
@@ -49,4 +50,6 @@ else:
     if perfil_pode(usuario.perfil, Funcao.USUARIOS):
         paginas["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
 
+if usuario is not None and usuario.ativo:
+    tema.lateral(usuario)
 st.navigation(paginas).run()

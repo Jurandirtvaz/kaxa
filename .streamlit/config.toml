@@ -1,6 +1,33 @@
 [server]
 runOnSave = true
 
+[client]
+toolbarMode = "minimal"
+
+# Identidade visual: grafite + verde-lima da logo, cantos arredondados como as letras.
 [theme]
 base = "light"
-primaryColor = "#1f6feb"
+primaryColor = "#A0D232"
+backgroundColor = "#F3F5EE"
+secondaryBackgroundColor = "#E7ECDB"
+textColor = "#14181F"
+linkColor = "#4C7A0F"
+borderColor = "#D3DBC4"
+baseRadius = "1rem"
+buttonRadius = "full"
+font = "Nunito"
+headingFont = "Fredoka"
+
+[[theme.fontSources]]
+name = "Nunito"
+url = "https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+
+[[theme.fontSources]]
+name = "Fredoka"
+url = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#14181F"
+secondaryBackgroundColor = "#1E252F"
+textColor = "#E8EDF2"
+borderColor = "#2A323E"
