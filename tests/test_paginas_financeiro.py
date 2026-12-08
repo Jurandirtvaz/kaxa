@@ -36,6 +36,11 @@ def botao(at, rotulo):
     return next(b for b in at.button if b.label == rotulo)
 
 
+def abertos(at) -> list[int]:
+    """Ids dos títulos listados, na ordem da tela (um botão Abrir por linha)."""
+    return [int(b.key.removeprefix("abrir_titulo_")) for b in at.button if b.key and b.key.startswith("abrir_titulo_")]
+
+
 @pytest.fixture
 def compra_recebida(contas):
     fornecedor = parceiros.criar(contas.id, "fornecedor", "Distribuidora X")
@@ -71,7 +76,7 @@ def test_painel_mostra_total_a_pagar_e_por_fornecedor(compra_recebida, monkeypat
 def test_pendencias_listam_o_titulo_e_a_baixa_aparece_no_fluxo(compra_recebida, contas, monkeypatch):
     at = abrir(monkeypatch, secao="Pendências e baixa")
     assert not at.exception and not at.error
-    assert at.dataframe  # a seleção de linha do dataframe não é programável no AppTest: a baixa é testada no serviço
+    assert abertos(at) == [svc.listar_titulos(contas.id)[0]["id"]]  # um botão Abrir por título
     svc.quitar(contas.id, svc.listar_titulos(contas.id)[0]["id"])
 
     at = abrir(monkeypatch, secao="Fluxo realizado")
@@ -79,6 +84,30 @@ def test_pendencias_listam_o_titulo_e_a_baixa_aparece_no_fluxo(compra_recebida, 
     valores = {m.label: m.value for m in at.metric}
     assert valores["Saídas"] == "R$ 50,00" and valores["Entradas"] == "R$ 0,00"
     assert "50,00" in valores["Saldo do período"]
+
+
+def test_abrir_titulo_e_dar_baixa_pela_tela(compra_recebida, contas, monkeypatch):
+    titulo_id = svc.listar_titulos(contas.id)[0]["id"]
+    at = abrir(monkeypatch, secao="Pendências e baixa")
+    at.button(key=f"abrir_titulo_{titulo_id}").click().run()
+    assert not at.exception and not at.error
+    assert any(s.value.startswith(f"Título #{titulo_id}") for s in at.subheader)
+    assert not abertos(at)  # o detalhe ocupa o lugar da lista
+    at.checkbox(key=f"confirma_baixa_{titulo_id}").check().run()
+    at.button(key=f"baixa_{titulo_id}").click().run()
+    assert not at.exception and not at.error
+    assert svc.obter_titulo(contas.id, titulo_id)["status"] == "liquidado"
+    botao(at, "← Voltar para a lista").click().run()
+    assert not at.exception and not [s for s in at.subheader if s.value.startswith("Título #")]
+
+
+def test_lista_de_titulos_longa_mostra_aos_poucos(contas, monkeypatch):
+    cat = svc.criar_categoria(contas.id, "Aluguel", "pagar")
+    ids = [svc.lancar_avulso(contas.id, "pagar", cat["id"], f"Despesa {n}", "10.00", relogio.hoje() + timedelta(days=5))["id"] for n in range(23)]
+    at = abrir(monkeypatch, secao="Pendências e baixa")
+    assert len(abertos(at)) == 20
+    botao(at, "Mostrar mais (3 restantes)").click().run()
+    assert sorted(abertos(at)) == sorted(ids)
 
 
 def test_lancar_despesa_avulsa_pela_tela(contas, monkeypatch):
