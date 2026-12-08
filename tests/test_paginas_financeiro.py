@@ -102,7 +102,7 @@ def test_abrir_titulo_e_dar_baixa_pela_tela(compra_recebida, contas, monkeypatch
 
 
 def test_lista_de_titulos_longa_mostra_aos_poucos(contas, monkeypatch):
-    cat = svc.criar_categoria(contas.id, "Aluguel", "pagar")
+    cat = next(c for c in svc.listar_categorias(contas.id, "pagar") if c["nome"] == "Aluguel")  # categoria de fábrica
     ids = [svc.lancar_avulso(contas.id, "pagar", cat["id"], f"Despesa {n}", "10.00", relogio.hoje() + timedelta(days=5))["id"] for n in range(23)]
     at = abrir(monkeypatch, secao="Pendências e baixa")
     assert len(abertos(at)) == 20
