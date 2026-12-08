@@ -120,6 +120,19 @@ def secao_nova_compra(ator, ativos: dict) -> None:
 
 # ---- compras registradas
 
+POR_PAGINA = 20
+CABECALHO = ("Compra", "Fornecedor", "Situação", "Itens", "Valor", "Vencimento", "Pagamento", "")
+LARGURAS = [1, 3, 2, 1, 2, 2, 2, 1.4]
+
+
+def _abrir(compra_id: int) -> None:
+    st.session_state["compra_aberta"] = compra_id
+
+
+def _mostrar_mais(exibidas: int) -> None:
+    st.session_state["compras_exibidas"] = exibidas + POR_PAGINA
+
+
 def secao_registradas(ator, nomes_fornecedor: dict) -> None:
     st.subheader("Compras registradas")
     col_forn, col_status = st.columns(2)
@@ -134,25 +147,22 @@ def secao_registradas(ator, nomes_fornecedor: dict) -> None:
         st.info("Nenhuma compra encontrada.")
         return
 
-    st.caption("Clique numa linha para ver os itens e as ações da compra.")
-    evento = st.dataframe(
-        pd.DataFrame({
-            "Compra": [f"#{c['id']}" for c in lista],
-            "Fornecedor": [c["fornecedor_nome"] for c in lista],
-            "Situação": [ROTULO_STATUS[c["status"]] for c in lista],
-            "Itens": [c["qtd_itens"] for c in lista],
-            "Valor": [ui.brl(c["valor"]) for c in lista],
-            "Vencimento": [ui.data_br(c["vencimento"]) for c in lista],
-            "Pagamento": [ROTULO_TITULO[c["titulo_status"]] if c["titulo_status"] else "" for c in lista],
-        }),
-        hide_index=True,
-        width="stretch",
-        on_select="rerun",
-        selection_mode="single-row",
-    )
-    if evento.selection.rows:
-        st.session_state["compra_aberta"] = lista[evento.selection.rows[0]]["id"]
-        st.rerun()
+    exibidas = st.session_state.get("compras_exibidas", POR_PAGINA)
+    with st.container(key="lista_compras"):
+        for coluna, titulo in zip(st.columns(LARGURAS, vertical_alignment="center"), CABECALHO):
+            coluna.html(f'<span class="kx-th">{titulo}</span>')
+        for c in lista[:exibidas]:
+            col = st.columns(LARGURAS, vertical_alignment="center")
+            col[0].markdown(f"**#{c['id']}**")
+            col[1].write(c["fornecedor_nome"])
+            col[2].write(ROTULO_STATUS[c["status"]])
+            col[3].write(str(c["qtd_itens"]))
+            col[4].write(ui.brl(c["valor"]))
+            col[5].write(ui.data_br(c["vencimento"]))
+            col[6].write(ROTULO_TITULO[c["titulo_status"]] if c["titulo_status"] else "")
+            col[7].button("Abrir", key=f"abrir_compra_{c['id']}", on_click=_abrir, args=(c["id"],), help="Ver itens e ações da compra")
+    if len(lista) > exibidas:
+        st.button(f"Mostrar mais ({len(lista) - exibidas} restantes)", key="compras_mais", on_click=_mostrar_mais, args=(exibidas,))
 
 
 # ---- detalhe

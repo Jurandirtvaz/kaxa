@@ -43,12 +43,17 @@ def botao(at, rotulo):
     return next(b for b in at.button if b.label == rotulo)
 
 
+def abertas(at) -> list[int]:
+    """Ids das compras listadas, na ordem da tela (um botão Abrir por linha)."""
+    return [int(b.key.removeprefix("abrir_compra_")) for b in at.button if b.key and b.key.startswith("abrir_compra_")]
+
+
 def textos(at):
     return " ".join([*(m.value for m in at.markdown), *(c.value for c in at.caption)])
 
 
 def abrir_gestor(monkeypatch, detalhe=None):
-    """Abre a página como gestor; `detalhe` simula o clique numa linha da lista (guarda a compra escolhida)."""
+    """Abre a página como gestor; `detalhe` simula o clique em Abrir (guarda a compra escolhida)."""
     monkeypatch.setattr(st, "user", {"is_logged_in": True, "sub": "sub-chefe", "email": "chefe@exemplo.com", "name": "X", "email_verified": True})
     monkeypatch.setattr(auth, "_gestores_iniciais", lambda: GESTORES)
     at = AppTest.from_file(str(RAIZ / "paginas" / "compras.py"), default_timeout=60)
@@ -80,7 +85,8 @@ def test_gestor_abre_a_pagina_vazia(contas, monkeypatch):
 def test_gestor_abre_a_pagina_com_compra_recebida(compra_recebida, monkeypatch):
     at = abrir_gestor(monkeypatch)
     assert not at.exception and not at.error
-    assert at.dataframe  # a lista mostra só o resumo, sem itens
+    assert abertas(at) == [compra_recebida["id"]]  # a lista mostra só o resumo, com um botão Abrir por compra
+    assert not at.dataframe
     assert [s.value for s in at.subheader] == ["Nova compra", "Compras registradas"]
 
 
@@ -147,14 +153,32 @@ def test_lista_filtra_por_fornecedor_e_situacao(contas, monkeypatch):
     svc.receber(contas.id, de_b["id"])
 
     at = abrir_gestor(monkeypatch)
-    assert list(at.dataframe[0].value["Compra"]) == [f"#{de_b['id']}", f"#{de_a['id']}"]  # mais recente primeiro
+    assert abertas(at) == [de_b["id"], de_a["id"]]  # mais recente primeiro
     at.selectbox(key="filtro_forn").set_value(a["id"]).run()
-    assert list(at.dataframe[0].value["Compra"]) == [f"#{de_a['id']}"]
+    assert abertas(at) == [de_a["id"]]
     at.selectbox(key="filtro_forn").set_value(None).run()
     at.selectbox(key="filtro_status").set_value("recebida").run()
-    assert list(at.dataframe[0].value["Compra"]) == [f"#{de_b['id']}"]
+    assert abertas(at) == [de_b["id"]]
     at.selectbox(key="filtro_status").set_value("cancelada").run()
-    assert not at.dataframe and any("Nenhuma compra" in i.value for i in at.info)
+    assert not abertas(at) and any("Nenhuma compra" in i.value for i in at.info)
+
+
+def test_botao_abrir_leva_ao_detalhe_da_compra(compra_recebida, monkeypatch):
+    at = abrir_gestor(monkeypatch)
+    at.button(key=f"abrir_compra_{compra_recebida['id']}").click().run()
+    assert not at.exception and not at.error
+    assert [s.value for s in at.subheader] == [f"Compra #{compra_recebida['id']}"]
+
+
+def test_lista_longa_mostra_aos_poucos(contas, monkeypatch):
+    fornecedor = parceiros.criar(contas.id, "fornecedor", "Distribuidora X")
+    cat = categorias.criar(contas.id, "Bebidas")
+    agua = produtos.criar(contas.id, cat["id"], None, "Agua", "8.00", 5, "4.00")
+    ids = [svc.criar(contas.id, fornecedor["id"], amanha(), None, [(agua["id"], 1, "5")])["id"] for _ in range(23)]
+    at = abrir_gestor(monkeypatch)
+    assert len(abertas(at)) == 20
+    botao(at, "Mostrar mais (3 restantes)").click().run()
+    assert sorted(abertas(at)) == sorted(ids)
 
 
 def test_detalhe_abre_em_tela_propria_e_volta_para_a_lista(compra_recebida, monkeypatch):
