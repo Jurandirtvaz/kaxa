@@ -1,4 +1,4 @@
-"""Tela autenticada inicial: mostra quem entrou e com qual perfil."""
+"""Meu perfil: mostra quem entrou e com qual perfil. Abre pelo cartão do usuário na lateral."""
 import streamlit as st
 
 from kaxa import auth
@@ -8,7 +8,7 @@ from kaxa.permissoes import Funcao
 ident = auth.exigir_login()
 usuario = auth.exigir_acesso(Funcao.CONSULTA_PDV)  # qualquer perfil ativo
 
-st.title("Identificação")
+st.title("Meu perfil")
 col_foto, col_dados = st.columns([1, 6])
 if ident.foto:
     col_foto.image(ident.foto, width=72)
