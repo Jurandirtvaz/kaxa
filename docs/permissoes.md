@@ -1,6 +1,6 @@
 # Kaxa — Usuários e controle de acesso
 
-Login (etapa 03) só confirma **quem** é a pessoa. O acesso vem do cadastro na tabela `usuario`, consultado no banco a cada execução. Nada de perfil ou status fica em cache na sessão.
+O login só confirma **quem** é a pessoa. O acesso vem do cadastro na tabela `usuario`, consultado no banco a cada execução. Nada de perfil ou status fica em cache na sessão.
 
 ## Estados
 
@@ -25,10 +25,13 @@ Definida em [kaxa/permissoes.py](../kaxa/permissoes.py) (`MATRIZ`). Gestor tem t
 | Compras e recebimento | ✔ | |
 | Caixa (abrir, suprimento, sangria, fechar) | ✔ | ✔ |
 | Vendas e pedidos (o operador só vê e mexe nos próprios) | ✔ | ✔ |
+| Histórico das próprias vendas | ✔ | ✔ |
 | Histórico de todas as vendas | ✔ | |
 | Cancelar venda | ✔ | |
 | Financeiro | ✔ | |
-| Dashboard | ✔ | |
+| Dashboard (prevista para a 2ª VA; ainda sem tela no menu) | ✔ | |
+
+O operador também vê, na tela *Caixa*, os totais agregados do turno por meio de pagamento (função `CAIXA`), embora o histórico individual de vendas mostre só as próprias.
 
 ## Como a autorização é aplicada
 

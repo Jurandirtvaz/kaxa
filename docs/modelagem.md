@@ -5,9 +5,10 @@
 - Chave primária: `id bigint GENERATED ALWAYS AS IDENTITY`.
 - Dinheiro: `numeric(12,2)`. Quantidade: `integer` (venda por unidade).
 - Momento de cada evento: `timestamptz`. Relatórios convertem para a data local da loja com `AT TIME ZONE 'America/Recife'`.
-- Colunas `*_por` referenciam `usuario.id` e identificam o responsável pela operação.
+- Colunas `*_por` (e `aberta_por`, `fechada_por`, `cancelado_por`...) referenciam `usuario.id` e identificam o responsável pela operação. Nos diagramas essas ligações com `usuario` são omitidas para não poluir o desenho; as colunas aparecem como FK em cada tabela.
 - Registro com histórico não é apagado: cadastros são inativados (`ativo = false`) e efeitos já confirmados são corrigidos por registros de reversão.
 - Nos diagramas, `"opcional"` marca coluna que aceita NULL. As demais são NOT NULL.
+- Chaves estrangeiras usam o padrão do PostgreSQL (`NO ACTION`): o banco recusa apagar registro referenciado e não há `ON DELETE CASCADE` em nenhuma tabela.
 
 ## 1. Acesso e cadastros
 
@@ -173,7 +174,7 @@ erDiagram
         bigint titulo_id FK
         text tipo "baixa | estorno"
         numeric valor "sempre positivo"
-        timestamptz ocorrido_em "data do evento financeiro"
+        timestamptz ocorrido_em "momento do evento; a baixa grava o instante do registro"
         bigint venda_cancelamento_id FK "opcional; origem do estorno"
         text observacao "opcional"
         bigint registrado_por FK
@@ -267,7 +268,7 @@ erDiagram
         text meio "dinheiro | pix | cartao"
         numeric valor
         numeric valor_recebido "opcional; só dinheiro"
-        numeric troco "gerado: valor_recebido - valor"
+        numeric troco "opcional; gerado: valor_recebido - valor; nulo em Pix e cartão"
         text referencia "opcional; NSU, id do Pix"
     }
     venda_cancelamento {
@@ -286,8 +287,10 @@ erDiagram
     cliente |o--o{ pedido : solicita
     cliente |o--o{ venda : compra
     pedido ||--|{ pedido_item : contem
+    produto ||--o{ pedido_item : cotado
     pedido |o--o| venda : convertido_em
     venda ||--|{ venda_item : contem
+    produto ||--o{ venda_item : vendido
     venda ||--|| pagamento : paga_com
     venda ||--o| venda_cancelamento : cancelada_por
     venda |o--o| titulo : gera_conta_a_receber
@@ -321,9 +324,9 @@ erDiagram
 | pagamento | `venda_id` UNIQUE; CHECK `meio`; CHECK `meio <> 'dinheiro' OR (valor_recebido IS NOT NULL AND valor_recebido >= valor)`; CHECK `meio = 'dinheiro' OR valor_recebido IS NULL`; `troco` GENERATED AS (`valor_recebido - valor`) | Um meio por venda. Em CHECK, uma comparação com NULL resulta em NULL e o PostgreSQL aceita a linha; por isso o `IS NOT NULL` explícito. Troco calculado pelo banco. |
 | venda_cancelamento | `venda_id` UNIQUE | Impede novo cancelamento. |
 
-**Exclusões.** Todas as chaves estrangeiras usam `ON DELETE RESTRICT` (padrão), inclusive as dos itens. Não há CASCADE.
+**Exclusões.** Todas as chaves estrangeiras usam o padrão `NO ACTION`, inclusive as dos itens: o banco recusa apagar registro referenciado, e não há CASCADE.
 
-Excluir uma compra ou pedido em aberto segue esta ordem, numa única transação:
+O app não oferece excluir compra nem pedido; a ação para desistir de um documento aberto é **Cancelar** (o documento fica com o status `cancelada`/`cancelado`). No banco, porém, a exclusão de um documento ainda aberto é possível e, se algum código a fizer, deve seguir esta ordem, numa única transação:
 1. `SELECT ... FROM compra WHERE id = %s FOR UPDATE` e exige `status = 'aberta'` (em pedido, `'aberto'`).
 2. `DELETE FROM compra_item WHERE compra_id = %s`.
 3. `DELETE FROM compra WHERE id = %s`.
@@ -334,7 +337,7 @@ Triggers `BEFORE` funcionam como rede de segurança, caso algum código pule o s
 
 Como os itens são excluídos antes do documento, o documento pai ainda existe e está aberto quando o trigger dos itens roda. Por isso não há caso especial.
 
-Venda, movimentos, títulos, baixas e sessões nunca são excluídos: não há DELETE na aplicação para eles e a FK RESTRICT barra exclusões indiretas.
+Venda, movimentos, títulos, baixas e sessões nunca são excluídos: não há DELETE na aplicação para eles e as FKs barram exclusões indiretas.
 
 ## 6. Estados e transições
 
@@ -343,7 +346,7 @@ Venda, movimentos, títulos, baixas e sessões nunca são excluídos: não há D
 | usuario | `pendente → ativo`, `ativo ↔ inativo` | Gestor. E-mails em `gestores_iniciais` nascem `ativo`/`gestor`. |
 | compra | `aberta → recebida` (final), `aberta → cancelada` (final) | Gestor. Só compra `aberta` pode ser editada. |
 | pedido | `aberto → convertido` (pela venda), `aberto → cancelado` | Operador/gestor. |
-| caixa_sessao | `aberta → fechada` (final) | Operador. Sessão fechada rejeita vendas e movimentos. |
+| caixa_sessao | `aberta → fechada` (final) | Gestor ou operador (função `CAIXA`). Sessão fechada rejeita vendas e movimentos. |
 | venda | `concluida → cancelada` (final) | Gestor, somente enquanto a sessão da venda está aberta. |
 | titulo | `aberto → liquidado` (baixa), `aberto → cancelado` (venda cancelada antes da liquidação), `liquidado → estornado` (estorno) | Gestor ou finalização da venda. |
 
@@ -369,7 +372,7 @@ Cada operação abaixo roda em uma única transação (`with transacao() as conn
 
 `caixa_sessao` → documento (`compra`, `pedido` ou `venda`) → `titulo` → `estoque_saldo` (sempre em ordem crescente de `produto_id`)
 
-Duas transações que seguem a mesma ordem esperam uma pela outra em vez de entrar em deadlock. Registros criados na própria transação (um `INSERT` novo) não entram na ordem, porque ninguém mais os enxerga até o commit.
+Duas transações que seguem a mesma ordem esperam uma pela outra em vez de entrar em deadlock. Os saldos de estoque são travados pelas próprias escritas (`UPDATE` condicional na saída, `INSERT ... ON CONFLICT DO UPDATE` na entrada), feitas em ordem crescente de `produto_id`; só o inventário faz um `SELECT ... FOR UPDATE` prévio nos saldos. Registros criados na própria transação (um `INSERT` novo) não entram na ordem, porque ninguém mais os enxerga até o commit.
 
 **Abrir caixa**
 1. `INSERT` em `caixa_sessao`. O UNIQUE parcial barra um segundo caixa aberto no terminal.
@@ -383,16 +386,16 @@ Duas transações que seguem a mesma ordem esperam uma pela outra em vez de entr
 1. `SELECT ... FROM compra WHERE id = %s FOR UPDATE`. Se `status = 'recebida'`, retorna sem fazer nada (repetição segura).
 2. Valida fornecedor ativo, ao menos um item, quantidades positivas.
 3. `INSERT` em `titulo` (`pagar`, categoria "Compra de mercadorias", descrição "Compra #id - fornecedor", valor = soma dos itens). O UNIQUE em `compra_id` barra duplicata.
-4. `SELECT ... FROM estoque_saldo WHERE produto_id = ANY(%s) ORDER BY produto_id FOR UPDATE`. Para cada item, na mesma ordem: `INSERT ... ON CONFLICT DO UPDATE` em `estoque_saldo` e `INSERT` em `estoque_movimento`.
+4. Para cada item, em ordem crescente de `produto_id`: `INSERT ... ON CONFLICT DO UPDATE` em `estoque_saldo` (a escrita trava a linha) e `INSERT` em `estoque_movimento` (`entrada_compra`). Depois atualiza `produto.custo`.
 5. `UPDATE compra SET status = 'recebida', total, recebido_por, recebido_em`.
 
 **Finalizar venda (PDV e conversão de pedido)**
 1. Se a `chave_idempotencia` já existe, retorna a venda existente.
 2. `SELECT ... FROM caixa_sessao ... FOR UPDATE` e exige `status = 'aberta'`.
 3. Se veio de pedido: `SELECT ... FROM pedido ... FOR UPDATE` e exige `aberto`.
-4. Lê preços de `produto` no servidor e exige produtos ativos.
-5. `SELECT ... FROM estoque_saldo ... ORDER BY produto_id FOR UPDATE` e valida saldo.
-6. Insere `venda`, `venda_item`, `pagamento`, `estoque_movimento` e atualiza `estoque_saldo`.
+4. Define os preços no servidor e exige produtos ativos: na venda direta, o preço vem de `produto.preco_venda` (preço vigente); na conversão de pedido, vale o `pedido_item.preco_unitario` cotado, mesmo que o cadastro tenha mudado.
+5. Insere `venda`, `venda_item` e `pagamento`.
+6. Para cada item, em ordem crescente de `produto_id`: `UPDATE estoque_saldo SET quantidade = quantidade - n WHERE ... AND quantidade >= n` (a escrita trava a linha e protege o saldo; zero linhas atualizadas recusa a venda inteira) e `INSERT` em `estoque_movimento` (`saida_venda`).
 7. Dinheiro: `caixa_movimento` `venda_dinheiro` com `+total`.
 8. `titulo` `receber` (categoria "Venda de mercadorias", descrição "Venda #id", valor = total da venda): dinheiro e Pix nascem `liquidado` com `titulo_baixa` de valor igual ao do título; cartão nasce `aberto`.
 9. Se veio de pedido: `UPDATE pedido SET status = 'convertido'`.
@@ -401,16 +404,15 @@ Duas transações que seguem a mesma ordem esperam uma pela outra em vez de entr
 1. `SELECT ... FROM caixa_sessao WHERE id = (sessão da venda) FOR UPDATE` e exige `status = 'aberta'`. Isso impede o fechamento no meio do cancelamento.
 2. `SELECT ... FROM venda ... FOR UPDATE` e exige `concluida`.
 3. `SELECT ... FROM titulo WHERE venda_id = %s FOR UPDATE`.
-4. `SELECT ... FROM estoque_saldo WHERE produto_id = ANY(%s) ORDER BY produto_id FOR UPDATE`.
-5. `INSERT` em `venda_cancelamento`. O UNIQUE em `venda_id` barra repetição.
-6. Financeiro: título `aberto` → `cancelado`. Título `liquidado` exige reembolso confirmado → `INSERT` em `titulo_baixa` (`estorno`, valor = valor da baixa original) e status `estornado`.
-7. Repõe estoque com movimentos `entrada_cancelamento`, na ordem de `produto_id`.
-8. Dinheiro: `caixa_movimento` `devolucao_dinheiro` com `-total`.
-9. `UPDATE venda SET status = 'cancelada'`.
+4. `INSERT` em `venda_cancelamento`. O UNIQUE em `venda_id` barra repetição.
+5. Financeiro: título `aberto` → `cancelado`. Título `liquidado` (inclusive cartão já baixado) exige reembolso confirmado → `INSERT` em `titulo_baixa` (`estorno`, valor = valor da baixa original) e status `estornado`.
+6. Repõe estoque com movimentos `entrada_cancelamento`, em ordem crescente de `produto_id`; o `INSERT ... ON CONFLICT DO UPDATE` em `estoque_saldo` trava cada linha.
+7. Dinheiro: `caixa_movimento` `devolucao_dinheiro` com `-total`.
+8. `UPDATE venda SET status = 'cancelada'`.
 
 **Quitar título**
 1. `SELECT ... FROM titulo WHERE id = %s FOR UPDATE` e exige `status = 'aberto'`. Disputa com o cancelamento pelo mesmo título: quem trava primeiro vence e o outro encontra o status já alterado.
-2. `INSERT` em `titulo_baixa` (`baixa`, valor = `titulo.valor` lido no passo 1, `ocorrido_em` = data do pagamento informada). O usuário não digita o valor: a quitação é sempre integral.
+2. `INSERT` em `titulo_baixa` (`baixa`, valor = `titulo.valor` lido no passo 1, `ocorrido_em` = momento do registro, `relogio.agora()`). O usuário não digita valor nem data: a quitação é sempre integral e na data do registro.
 3. `UPDATE titulo SET status = 'liquidado'`.
 
 **Ajustar inventário**: trava os saldos com `FOR UPDATE` em ordem de `produto_id`, grava `inventario`/`inventario_item` e cria `ajuste_inventario` só onde `diferenca <> 0`.
@@ -455,6 +457,6 @@ Conferência com os critérios de aceite: venda em dinheiro `+16`, estorno do ca
 | `007_compras.sql` | `compra`, `compra_item`, `categoria_financeira` (com categorias padrão), `titulo` (com `fornecedor_id` e `cliente_id` opcionais), `titulo_baixa`; trigger de documento fechado em compra; adiciona `compra_id` em `estoque_movimento` | 07 |
 | `008_caixa.sql` | `terminal` (com terminal padrão), `caixa_sessao`, `caixa_movimento` (sem `venda_id` e `venda_cancelamento_id`, que a 009 acrescenta); triggers de sessão fechada e de movimento imutável | 08 |
 | `009_vendas.sql` | `pedido`, `pedido_item`, `venda`, `venda_item` (com `custo_unitario`), `pagamento`, `venda_cancelamento`; trigger de documento fechado em pedido; adiciona `venda_id`/`venda_cancelamento_id` nas tabelas de movimento (estoque e caixa) e título, com o CHECK que liga cada coluna ao tipo do movimento de caixa | 09 |
-| `010_relatorios.sql` | Views para o dashboard da 2ª VA | 2ª VA |
+| `010_relatorios.sql` | Planejada para a 2ª VA (views do dashboard). **Ainda não existe no repositório**; as migrações atuais vão até a `009`. | 2ª VA |
 
 As colunas de origem entram junto com a tabela de origem. Por isso a migração que cria a origem também refaz o CHECK `num_nonnulls` de `estoque_movimento`.

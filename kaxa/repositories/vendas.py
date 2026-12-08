@@ -99,18 +99,23 @@ def com_nomes(conn, venda_id: int) -> dict | None:
     return conn.execute(_VENDA_COM_NOMES + " WHERE v.id = %s", (venda_id,)).fetchone()
 
 
-def listar(conn, inicio=None, fim=None, sessao_id: int | None = None, status: str | None = None, limite: int = 200) -> list[dict]:
-    """Mais recentes primeiro. `inicio` e `fim` são momentos (fim exclusivo) em `concluida_em`."""
+def listar(
+    conn, inicio=None, fim=None, sessao_id: int | None = None, status: str | None = None, limite: int = 200,
+    criado_por: int | None = None,
+) -> list[dict]:
+    """Mais recentes primeiro. `inicio` e `fim` são momentos (fim exclusivo) em `concluida_em`;
+    `criado_por` restringe às vendas de um usuário."""
     return conn.execute(
         _VENDA_COM_NOMES + """
         WHERE (%(inicio)s::timestamptz IS NULL OR v.concluida_em >= %(inicio)s)
           AND (%(fim)s::timestamptz IS NULL OR v.concluida_em < %(fim)s)
           AND (%(sessao)s::bigint IS NULL OR v.sessao_id = %(sessao)s)
           AND (%(status)s::text IS NULL OR v.status = %(status)s)
+          AND (%(criado_por)s::bigint IS NULL OR v.criado_por = %(criado_por)s)
         ORDER BY v.concluida_em DESC, v.id DESC
         LIMIT %(limite)s
         """,
-        {"inicio": inicio, "fim": fim, "sessao": sessao_id, "status": status, "limite": limite},
+        {"inicio": inicio, "fim": fim, "sessao": sessao_id, "status": status, "limite": limite, "criado_por": criado_por},
     ).fetchall()
 
 

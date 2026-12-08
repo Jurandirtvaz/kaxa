@@ -277,6 +277,8 @@ def _cancelar(ator, venda: dict, sessao: dict | None) -> None:
 
 
 def aba_historico(ator) -> None:
+    if not perfil_pode(ator.perfil, Funcao.HISTORICO_VENDAS):
+        st.caption("Aqui aparecem só as vendas que você fez.")
     hoje = relogio.hoje()
     col_a, col_b, col_c = st.columns(3)
     inicio = col_a.date_input("De", value=hoje, key="hist_inicio")
@@ -567,13 +569,12 @@ st.title("Vendas")
 ui.mostrar_aviso()
 _estado()
 
-# O histórico mostra as vendas de todos: só o gestor. O operador vê o comprovante da venda que acabou de fazer.
-abas = ["Vender", *(["Histórico"] if perfil_pode(ator.perfil, Funcao.HISTORICO_VENDAS) else []), ABA_PEDIDOS]
+# O histórico mostra as vendas de todos para o gestor e só as próprias para o operador (filtro no serviço).
+abas = ["Vender", "Histórico", ABA_PEDIDOS]
 tabs = dict(zip(abas, st.tabs(abas, default=st.session_state.pop("_aba_destino", None))))
 with tabs["Vender"]:
     aba_vender(ator)
-if "Histórico" in tabs:
-    with tabs["Histórico"]:
-        aba_historico(ator)
+with tabs["Histórico"]:
+    aba_historico(ator)
 with tabs[ABA_PEDIDOS]:
     aba_pedidos(ator)
