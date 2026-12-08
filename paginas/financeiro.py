@@ -104,7 +104,6 @@ def _detalhe(ator, titulo_id: int) -> None:
     except RegraDeNegocio as erro:
         st.error(str(erro))
         return
-    st.divider()
     st.subheader(f"Título #{t['id']} — {t['descricao']}")
     col_a, col_b, col_c, col_d = st.columns(4)
     col_a.metric(ROTULO_TIPO[t["tipo"]], ui.brl(t["valor"]))
@@ -132,7 +131,28 @@ def _detalhe(ator, titulo_id: int) -> None:
             ui.executar(svc.cancelar_avulso, ator.id, t["id"], sucesso="Lançamento cancelado.")
 
 
+POR_PAGINA = 20
+CABECALHO = ("Título", "Tipo", "Descrição", "Parceiro", "Origem", "Valor", "Vencimento", "Situação", "")
+LARGURAS = [1, 1.6, 2.8, 2.3, 1.8, 1.6, 1.7, 1.6, 1.4]
+
+
+def _abrir_titulo(titulo_id: int) -> None:
+    st.session_state["titulo_aberto"] = titulo_id
+
+
+def _voltar_titulo() -> None:
+    st.session_state.pop("titulo_aberto", None)
+
+
+def _mostrar_mais(exibidos: int) -> None:
+    st.session_state["titulos_exibidos"] = exibidos + POR_PAGINA
+
+
 def secao_pendencias(ator) -> None:
+    if "titulo_aberto" in st.session_state:
+        st.button("← Voltar para a lista", on_click=_voltar_titulo, key="fin_voltar")
+        _detalhe(ator, st.session_state["titulo_aberto"])
+        return
     col_tipo, col_status, col_venc = st.columns([1, 1, 1], vertical_alignment="bottom")
     tipo = col_tipo.selectbox("Tipo", [None, *ROTULO_TIPO], format_func=lambda t: "Todos" if t is None else ROTULO_TIPO[t], key="f_tipo")
     status = col_status.selectbox(
@@ -144,26 +164,23 @@ def secao_pendencias(ator) -> None:
     if not titulos:
         st.info("Nenhum título encontrado.")
         return
-    st.caption("Clique numa linha para ver a trilha e dar baixa.")
-    evento = st.dataframe(
-        pd.DataFrame({
-            "Título": [f"#{t['id']}" for t in titulos],
-            "Tipo": [ROTULO_TIPO[t["tipo"]] for t in titulos],
-            "Descrição": [t["descricao"] for t in titulos],
-            "Parceiro": [_parceiro(t) for t in titulos],
-            "Origem": [_origem(t) for t in titulos],
-            "Valor": [ui.brl(t["valor"]) for t in titulos],
-            "Vencimento": [ui.data_br(t["vencimento"]) for t in titulos],
-            "Situação": [("Vencido" if t["vencido"] else ROTULO_STATUS[t["status"]]) for t in titulos],
-        }),
-        hide_index=True,
-        width="stretch",
-        on_select="rerun",
-        selection_mode="single-row",
-        key="tabela_titulos",
-    )
-    if evento.selection.rows:
-        _detalhe(ator, titulos[evento.selection.rows[0]]["id"])
+    exibidos = st.session_state.get("titulos_exibidos", POR_PAGINA)
+    with st.container(key="lista_titulos"):
+        for coluna, titulo in zip(st.columns(LARGURAS, vertical_alignment="center"), CABECALHO):
+            coluna.html(f'<span class="kx-th">{titulo}</span>')
+        for t in titulos[:exibidos]:
+            col = st.columns(LARGURAS, vertical_alignment="center")
+            col[0].markdown(f"**#{t['id']}**")
+            col[1].html(f'<span class="kx-nowrap">{ROTULO_TIPO[t["tipo"]]}</span>')
+            col[2].write(t["descricao"])
+            col[3].write(_parceiro(t))
+            col[4].write(_origem(t))
+            col[5].write(ui.brl(t["valor"]))
+            col[6].write(ui.data_br(t["vencimento"]))
+            col[7].write("Vencido" if t["vencido"] else ROTULO_STATUS[t["status"]])
+            col[8].button("Abrir", key=f"abrir_titulo_{t['id']}", on_click=_abrir_titulo, args=(t["id"],), help="Ver a trilha e dar baixa")
+    if len(titulos) > exibidos:
+        st.button(f"Mostrar mais ({len(titulos) - exibidos} restantes)", key="titulos_mais", on_click=_mostrar_mais, args=(exibidos,))
 
 
 # ---- fluxo realizado
