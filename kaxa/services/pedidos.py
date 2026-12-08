@@ -1,5 +1,7 @@
 """Orçamento e pedido do balcão: documentos comerciais que NÃO mexem em estoque, caixa nem financeiro.
 
+O operador só enxerga e só mexe nos documentos que ele mesmo criou; o gestor, em todos.
+
 Um documento aberto pode ser cancelado ou convertido uma única vez em venda. A conversão usa a mesma
 finalização do PDV (`vendas.finalizar_na_transacao`): revalida o saldo, grava todos os efeitos da venda
 e guarda o vínculo com a origem. Os preços ficam congelados como cotados no documento.
@@ -17,10 +19,19 @@ ROTULO_TIPO = {"orcamento": "Orçamento", "pedido": "Pedido"}
 STATUS = ("aberto", "convertido", "cancelado")
 
 
-def _aberto(conn, pedido_id: int) -> dict:
-    pedido = repo.travar(conn, pedido_id)
-    if pedido is None:
+def _ve_todos(usuario: dict) -> bool:
+    return permissoes.perfil_pode(usuario["perfil"], Funcao.HISTORICO_VENDAS)
+
+
+def _do_ator(usuario: dict, pedido: dict | None) -> dict:
+    """Documento de outra pessoa some para o operador: responde como se não existisse."""
+    if pedido is None or (pedido["criado_por"] != usuario["id"] and not _ve_todos(usuario)):
         raise RegraDeNegocio("Pedido não encontrado.")
+    return pedido
+
+
+def _aberto(conn, usuario: dict, pedido_id: int) -> dict:
+    pedido = _do_ator(usuario, repo.travar(conn, pedido_id))
     if pedido["status"] != "aberto":
         raise RegraDeNegocio(f"O documento está {pedido['status']} e não pode mais ser alterado.")
     return pedido
@@ -64,8 +75,8 @@ def criar(ator_id: int, tipo: str, itens, cliente_id: int | None = None, observa
 def cancelar(ator_id: int, pedido_id: int) -> dict:
     """Cancela o documento aberto. Não há efeito a desfazer: ele nunca mexeu em estoque nem financeiro."""
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
-        _aberto(conn, pedido_id)
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        _aberto(conn, usuario, pedido_id)
         return repo.marcar_cancelado(conn, pedido_id, relogio.agora())
 
 
@@ -74,7 +85,8 @@ def converter(
 ) -> dict:
     """Converte o documento aberto em venda, uma única vez, pela finalização do PDV. Devolve a venda."""
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        _do_ator(usuario, repo.travar(conn, pedido_id))
         return vendas.finalizar_na_transacao(
             conn, ator_id, sessao_id, None, meio, chave, valor_recebido, referencia, pedido_id=pedido_id,
         )
@@ -82,10 +94,8 @@ def converter(
 
 def obter(ator_id: int, pedido_id: int) -> dict:
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
-        pedido = repo.com_cliente(conn, pedido_id)
-        if pedido is None:
-            raise RegraDeNegocio("Pedido não encontrado.")
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        pedido = _do_ator(usuario, repo.com_cliente(conn, pedido_id))
         pedido["itens"] = repo.itens(conn, pedido_id)
         return pedido
 
@@ -96,5 +106,5 @@ def listar(ator_id: int, status: str | None = None, tipo: str | None = None, lim
     if tipo is not None and tipo not in TIPOS:
         raise RegraDeNegocio("Tipo inválido.")
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
-        return repo.listar(conn, status, tipo, limite)
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        return repo.listar(conn, status, tipo, limite, None if _ve_todos(usuario) else usuario["id"])

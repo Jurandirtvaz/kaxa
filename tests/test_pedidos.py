@@ -211,3 +211,24 @@ def test_banco_barra_mudar_itens_e_excluir_pedido_nao_aberto(atores, agua, sessa
     with pytest.raises(psycopg.errors.CheckViolation):
         with banco() as conn:
             conn.execute("INSERT INTO pedido_item (pedido_id, produto_id, quantidade, preco_unitario) VALUES (%s, %s, 1, 8)", (pedido["id"], agua["id"] + 1))
+
+
+def test_operador_nao_enxerga_nem_mexe_em_documento_de_outra_pessoa(atores, agua, sessao, banco):
+    chefe, op = atores
+    do_gestor = svc.criar(chefe.id, "pedido", [(agua["id"], 2)])
+    meu = svc.criar(op.id, "orcamento", [(agua["id"], 1)])
+    assert [d["id"] for d in svc.listar(op.id)] == [meu["id"]]
+    assert sorted(d["id"] for d in svc.listar(chefe.id)) == sorted([do_gestor["id"], meu["id"]])
+    antes = {t: contagem(banco, t) for t in ("estoque_movimento", "caixa_movimento", "titulo", "venda")}
+    for acao in (
+        lambda: svc.obter(op.id, do_gestor["id"]),
+        lambda: svc.cancelar(op.id, do_gestor["id"]),
+        lambda: converter(op, do_gestor, sessao),
+    ):
+        with pytest.raises(RegraDeNegocio, match="não encontrado"):
+            acao()
+    assert {t: contagem(banco, t) for t in antes} == antes
+    assert svc.obter(chefe.id, do_gestor["id"])["status"] == "aberto"
+    # o gestor enxerga e converte o documento do operador
+    assert svc.obter(chefe.id, meu["id"])["criado_por"] == op.id
+    assert converter(chefe, meu, sessao)["pedido_id"] == meu["id"]

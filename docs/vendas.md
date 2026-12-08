@@ -47,10 +47,18 @@ Ordem de travas (a do MER): sessão de caixa → pedido → título → saldos d
 
 ## Tela
 
-Página *Vendas*, em duas abas:
+Página *Vendas*, em três abas (o operador não vê *Histórico*):
 
 1. **Vender.** Se o caixa está fechado, avisa. Senão: busca por nome, código ou código de barras (código inteiro com um único resultado entra direto no carrinho, como um leitor faria); carrinho com quantidade editável, subtotal e total; meio de pagamento; valor recebido e **troco** em dinheiro; cliente opcional; **Finalizar venda**. Depois da venda, mostra o comprovante e *Nova venda*. Se o servidor recusar, o erro aparece e o carrinho e a chave são mantidos: tentar de novo não duplica nada.
-2. **Histórico.** Filtro por período e situação, totais das vendas concluídas, tabela e **comprovante** de qualquer venda. O gestor vê o formulário de cancelamento (com a confirmação do reembolso quando já foi recebido) enquanto o turno da venda está aberto.
+2. **Histórico (só gestor, `HISTORICO_VENDAS`).** Filtro por período e situação, totais das vendas concluídas, tabela e **comprovante** de qualquer venda. O gestor vê o formulário de cancelamento (com a confirmação do reembolso quando já foi recebido) enquanto o turno da venda está aberto.
+
+3. **Orçamentos e pedidos.** O operador vê e mexe só nos documentos que ele criou; o gestor, em todos (o documento de outra pessoa responde "não encontrado" ao operador). Cria, lista, abre, cancela e converte em venda (gestor e operador, função `VENDA`), sobre `kaxa/services/pedidos.py`.
+   - *Novo documento:* busca de produto, quantidades, tipo (orçamento ou pedido), cliente e observação opcionais. O preço cotado é o do cadastro no momento da criação e fica gravado em `pedido_item`. **Criar não baixa estoque, não mexe na gaveta e não gera título**: só existem `pedido` e `pedido_item`.
+   - *Lista:* filtro por situação (padrão: abertos) e tipo; abrir um documento mostra itens, preços cotados e total.
+   - *Cancelar:* só documento aberto; não há efeito a desfazer.
+   - *Converter em venda:* só com o caixa aberto. Escolhe meio de pagamento (valor recebido e troco em dinheiro, referência em Pix e cartão) e chama `pedidos.converter`, que passa pela mesma finalização do PDV: **o preço cotado vale, mesmo que o cadastro tenha mudado**; o estoque é conferido na hora (sem saldo, a conversão é recusada e o documento continua aberto); a venda fica ligada ao documento (`venda.pedido_id`) e o documento passa a *Convertido em venda*, mostrando o comprovante da venda ligada.
+   - *Uma vez só:* o pedido é travado com `FOR UPDATE`, exige `aberto`, e `venda.pedido_id` é UNIQUE. Documento convertido ou cancelado não oferece converter nem cancelar. A página usa uma chave de idempotência por documento, descartada só após o sucesso: reenviar a mesma conversão devolve a mesma venda.
+   - Depois de criar, converter ou cancelar, a página recarrega já na aba *Orçamentos e pedidos* (`st.tabs(default=...)`, Streamlit 1.68 ou mais novo).
 
 O comprovante é operacional, sem valor fiscal. A tela *Caixa* ganhou o resumo das vendas do turno por meio de pagamento, com a indicação de quais passam pela gaveta.
 
@@ -73,8 +81,8 @@ O comprovante é operacional, sem valor fiscal. A tela *Caixa* ganhou o resumo d
 | Serviço | Retorna |
 | --- | --- |
 | `vendas.buscar_produtos(ator, busca)` | Produtos ativos com preço e saldo. Código e código de barras só casam por inteiro e vêm primeiro. |
-| `vendas.obter(ator, venda_id)` | Comprovante: venda, itens, pagamento (com troco), título e cancelamento. |
-| `vendas.listar(ator, inicio, fim, sessao_id, status)` | Histórico, mais recentes primeiro; `inicio` e `fim` são dias inclusivos no horário da loja. |
+| `vendas.obter(ator, venda_id)` | Comprovante (o operador só abre venda feita por ele): venda, itens, pagamento (com troco), título e cancelamento. |
+| `vendas.listar(ator, inicio, fim, sessao_id, status)` | Só gestor. Histórico, mais recentes primeiro; `inicio` e `fim` são dias inclusivos no horário da loja. |
 | `vendas.resumo_por_meio(ator, sessao_id)` | Vendas concluídas do turno por meio de pagamento. |
 
 ## Para as próximas etapas

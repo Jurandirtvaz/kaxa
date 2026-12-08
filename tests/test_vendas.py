@@ -408,16 +408,16 @@ def test_historico_filtra_por_periodo_status_e_sessao(atores, agua, sessao):
     b = vender(op, sessao, agua, 1, "pix")
     svc.cancelar(chefe.id, b["id"], "Desistência", True)
     hoje = relogio.hoje()
-    assert [v["id"] for v in svc.listar(op.id)] == [b["id"], a["id"]]  # mais recente primeiro
-    assert [v["id"] for v in svc.listar(op.id, status="concluida")] == [a["id"]]
-    assert [v["id"] for v in svc.listar(op.id, hoje, hoje)] == [b["id"], a["id"]]
-    assert svc.listar(op.id, hoje + timedelta(days=1), hoje + timedelta(days=2)) == []
-    assert svc.listar(op.id, hoje - timedelta(days=5), hoje - timedelta(days=1)) == []
-    assert len(svc.listar(op.id, sessao_id=sessao["id"])) == 2 and svc.listar(op.id, sessao_id=999999) == []
+    assert [v["id"] for v in svc.listar(chefe.id)] == [b["id"], a["id"]]  # mais recente primeiro
+    assert [v["id"] for v in svc.listar(chefe.id, status="concluida")] == [a["id"]]
+    assert [v["id"] for v in svc.listar(chefe.id, hoje, hoje)] == [b["id"], a["id"]]
+    assert svc.listar(chefe.id, hoje + timedelta(days=1), hoje + timedelta(days=2)) == []
+    assert svc.listar(chefe.id, hoje - timedelta(days=5), hoje - timedelta(days=1)) == []
+    assert len(svc.listar(chefe.id, sessao_id=sessao["id"])) == 2 and svc.listar(chefe.id, sessao_id=999999) == []
     with pytest.raises(RegraDeNegocio, match="inicial"):
-        svc.listar(op.id, hoje, hoje - timedelta(days=1))
+        svc.listar(chefe.id, hoje, hoje - timedelta(days=1))
     with pytest.raises(RegraDeNegocio, match="inválida"):
-        svc.listar(op.id, status="outra")
+        svc.listar(chefe.id, status="outra")
 
 
 def test_resumo_por_meio_separa_dinheiro_pix_e_cartao(atores, agua, sessao):

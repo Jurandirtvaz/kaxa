@@ -84,7 +84,7 @@ Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e
 
 ## Vendas
 
-Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro. Regras em [docs/vendas.md](docs/vendas.md).
+Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro. A aba *Orçamentos e pedidos* cria, lista, cancela e converte documentos em venda pelo caixa aberto, com o preço cotado preservado e o vínculo guardado; criar um documento não mexe em estoque nem financeiro e a conversão acontece uma única vez. Regras em [docs/vendas.md](docs/vendas.md).
 
 ## Financeiro
 
