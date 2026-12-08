@@ -47,10 +47,10 @@ Ordem de travas (a do MER): sessão de caixa → pedido → título → saldos d
 
 ## Tela
 
-Página *Vendas*, em três abas (o operador não vê *Histórico*):
+Página *Vendas*, em três abas:
 
 1. **Vender.** Se o caixa está fechado, avisa. Senão: busca por nome, código ou código de barras (código inteiro com um único resultado entra direto no carrinho, como um leitor faria); carrinho com quantidade editável, subtotal e total; meio de pagamento; valor recebido e **troco** em dinheiro; cliente opcional; **Finalizar venda**. Depois da venda, mostra o comprovante e *Nova venda*. Se o servidor recusar, o erro aparece e o carrinho e a chave são mantidos: tentar de novo não duplica nada.
-2. **Histórico (só gestor, `HISTORICO_VENDAS`).** Filtro por período e situação, totais das vendas concluídas, tabela e **comprovante** de qualquer venda. O gestor vê o formulário de cancelamento (com a confirmação do reembolso quando já foi recebido) enquanto o turno da venda está aberto.
+2. **Histórico.** Filtro por período e situação, totais das vendas concluídas, tabela e **comprovante**. O gestor (`HISTORICO_VENDAS`) vê as vendas de todos; o operador vê só as que ele fez, e o filtro vale no serviço, não só na tela. Só o gestor vê o formulário de cancelamento (com a confirmação do reembolso quando já foi recebido) enquanto o turno da venda está aberto.
 
 3. **Orçamentos e pedidos.** O operador vê e mexe só nos documentos que ele criou; o gestor, em todos (o documento de outra pessoa responde "não encontrado" ao operador). Cria, lista, abre, cancela e converte em venda (gestor e operador, função `VENDA`), sobre `kaxa/services/pedidos.py`.
    - *Novo documento:* busca de produto, quantidades, tipo (orçamento ou pedido), cliente e observação opcionais. O preço cotado é o do cadastro no momento da criação e fica gravado em `pedido_item`. **Criar não baixa estoque, não mexe na gaveta e não gera título**: só existem `pedido` e `pedido_item`.
@@ -82,7 +82,7 @@ O comprovante é operacional, sem valor fiscal. A tela *Caixa* ganhou o resumo d
 | --- | --- |
 | `vendas.buscar_produtos(ator, busca)` | Produtos ativos com preço e saldo. Código e código de barras só casam por inteiro e vêm primeiro. |
 | `vendas.obter(ator, venda_id)` | Comprovante (o operador só abre venda feita por ele): venda, itens, pagamento (com troco), título e cancelamento. |
-| `vendas.listar(ator, inicio, fim, sessao_id, status)` | Só gestor. Histórico, mais recentes primeiro; `inicio` e `fim` são dias inclusivos no horário da loja. |
+| `vendas.listar(ator, inicio, fim, sessao_id, status)` | Gestor: todas as vendas. Operador: só as próprias. Histórico, mais recentes primeiro; `inicio` e `fim` são dias inclusivos no horário da loja. |
 | `vendas.resumo_por_meio(ator, sessao_id)` | Vendas concluídas do turno por meio de pagamento. |
 
 ## Para as próximas etapas

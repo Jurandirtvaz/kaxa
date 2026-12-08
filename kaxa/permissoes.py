@@ -22,7 +22,7 @@ class Funcao(str, Enum):
     CAIXA = "caixa"                  # abrir, suprimento, sangria, fechar
     VENDA = "venda"                  # vender, pedido/orçamento, comprovante
     CANCELAR_VENDA = "cancelar_venda"
-    HISTORICO_VENDAS = "historico_vendas"  # ver as vendas de todos; o operador só vê as próprias
+    HISTORICO_VENDAS = "historico_vendas"  # ver as vendas de todos; sem ela (operador) só as próprias
     FINANCEIRO = "financeiro"        # títulos, baixas, estornos, fluxo
     DASHBOARD = "dashboard"          # indicadores da 2ª VA
 

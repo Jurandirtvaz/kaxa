@@ -290,14 +290,15 @@ def _limites(inicio, fim) -> tuple:
 
 
 def listar(ator_id: int, inicio=None, fim=None, sessao_id: int | None = None, status: str | None = None, limite: int = 200) -> list[dict]:
-    """Histórico de todas as vendas (só gestor), da mais recente para a mais antiga. `inicio` e `fim` são
-    dias (inclusivos)."""
+    """Histórico de vendas, da mais recente para a mais antiga. O gestor vê as de todos; o operador, só as
+    que ele mesmo fez (o filtro é aplicado aqui, não na tela). `inicio` e `fim` são dias (inclusivos)."""
     if status is not None and status not in STATUS:
         raise RegraDeNegocio("Situação de venda inválida.")
     ini, fim_ = _limites(inicio, fim)
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.HISTORICO_VENDAS)
-        return repo.listar(conn, ini, fim_, sessao_id, status, limite)
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        so_do_ator = not permissoes.perfil_pode(usuario["perfil"], Funcao.HISTORICO_VENDAS)
+        return repo.listar(conn, ini, fim_, sessao_id, status, limite, usuario["id"] if so_do_ator else None)
 
 
 def resumo_por_meio(ator_id: int, sessao_id: int) -> list[dict]:

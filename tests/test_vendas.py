@@ -402,6 +402,17 @@ def test_buscar_produtos_mostra_preco_e_saldo_e_so_ativos(atores, agua, sessao):
     assert svc.buscar_produtos(op.id, "agua") == []
 
 
+def test_operador_lista_so_as_proprias_vendas_com_os_mesmos_filtros(atores, agua, sessao):
+    chefe, op = atores
+    minha = vender(op, sessao, agua, 1, "pix")
+    do_gestor = vender(chefe, sessao, agua, 1, "pix")
+    hoje = relogio.hoje()
+    assert [v["id"] for v in svc.listar(op.id)] == [minha["id"]]
+    assert [v["id"] for v in svc.listar(op.id, hoje, hoje, status="concluida", sessao_id=sessao["id"])] == [minha["id"]]
+    assert svc.listar(op.id, hoje + timedelta(days=1), hoje + timedelta(days=2)) == []
+    assert [v["id"] for v in svc.listar(chefe.id)] == [do_gestor["id"], minha["id"]]  # o gestor continua vendo tudo
+
+
 def test_historico_filtra_por_periodo_status_e_sessao(atores, agua, sessao):
     chefe, op = atores
     a = vender(op, sessao, agua, 1, "pix")
