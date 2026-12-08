@@ -1,6 +1,6 @@
 # Kaxa — Caixa
 
-Terminal único, sessões (turnos) e movimentos físicos da gaveta. Tudo é função `CAIXA`, aberta a gestor e operador (menu *Caixa*). Pix e cartão não passam pela gaveta: o resumo das vendas do turno por meio de pagamento aparece na tela e vem de [vendas.md](vendas.md).
+Terminal único, sessões (turnos) e movimentos físicos da gaveta. Tudo é função `CAIXA`, aberta a gestor e operador (menu *Caixa*). Pix e cartão não passam pela gaveta: o resumo das vendas do turno por meio de pagamento aparece na tela, para gestor e operador, e vem de [vendas.md](vendas.md). O operador vê os totais agregados do turno; o histórico individual de vendas dele mostra só as próprias.
 
 ## Modelo
 
@@ -42,7 +42,7 @@ Uma só página, *Caixa*:
 2. **Caixa aberto:** quem abriu e quando; fundo, suprimentos, sangrias e **esperado na gaveta**; formulários de *Suprimento* e *Sangria* (valor e motivo); tabela de movimentos; *Fechar o caixa*. Para fechar é preciso informar o valor contado (a tela mostra a diferença prevista) e marcar a confirmação. Depois de fechar, a tela mostra esperado, contado e a diferença, e volta a oferecer a abertura.
 3. **Turnos anteriores:** histórico de sessões com situação, quem abriu e fechou, esperado, contado e diferença.
 
-## Contrato para a venda (etapa 09)
+## Contrato para a venda
 
 Convenção do projeto: função pública abre a transação e autoriza; função `*_na_transacao` recebe a transação do chamador, não autoriza e nunca é chamada por página.
 

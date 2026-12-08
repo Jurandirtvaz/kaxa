@@ -43,7 +43,7 @@ Cada mudança de schema é um novo arquivo em `migrations/` com número sequenci
 
 ## Login com Google
 
-Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Google; contas com e-mail não verificado são recusadas. Visitante só vê a página de entrada, e cada página interna chama `auth.exigir_login()`.
+Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Google; contas com e-mail não verificado são recusadas. Visitante só vê a página de entrada. Cada página de módulo chama `auth.exigir_acesso(Funcao.X)`, que verifica o login e a permissão do perfil.
 
 **Configurar o Google Cloud**
 
@@ -56,7 +56,7 @@ Usa o login OIDC nativo do Streamlit (`st.login`). A identidade é o `sub` do Go
 
 **Cancelamento e falha:** se a pessoa cancela na tela do Google (`access_denied`) ou a troca de token falha, o Streamlit volta para `/` sem criar sessão e registra o erro no log do servidor. O visitante cai na entrada, onde o botão *Entrar com Google* permite tentar de novo.
 
-**Testes automatizados:** `python -m pytest`. O fluxo real com o Google é validado à mão: entrar abre a tela de identificação; *Sair* volta à entrada; cancelar na tela do Google volta à entrada com o botão disponível.
+**Testes automatizados:** `python -m pytest`. O fluxo real com o Google é validado à mão: entre com uma conta Google cadastrada e ativa (conta sem cadastro ativo cai em *Acesso negado*). Logada, a pessoa cai em *Vendas* e abre *Meu perfil* pelo nome, no fim da lateral; *Sair* (em *Meu perfil*) volta à entrada; cancelar na tela do Google volta à entrada com o botão disponível.
 
 ## Usuários e permissões
 
@@ -66,7 +66,7 @@ Perfis `gestor` e `operador`, cadastro em `usuario` e matriz de acesso em [docs/
 
 ## Cadastros
 
-Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). Os serviços `produtos.buscar_para_venda` e `parceiros.buscar_clientes_para_venda` são a consulta que o PDV vai usar: só registros ativos e só os campos necessários ao balcão.
+Categorias, produtos, fornecedores e clientes, mantidos só pelo gestor (menu *Cadastros*). Regras em [docs/cadastros.md](docs/cadastros.md). O PDV busca produtos por `vendas.buscar_produtos` (ativos, com preço e saldo) e clientes por `parceiros.buscar_clientes_para_venda` (ativos, só os campos do balcão). `produtos.buscar_para_venda` é a consulta enxuta de produto, sem saldo, que a tela não usa.
 
 **Testes mais rápidos:** suba um PostgreSQL local com `docker compose up -d` e defina `KAXA_TEST_DATABASE_URL=postgresql://postgres:kaxa@localhost:5440/kaxa_teste` (PowerShell: `$env:KAXA_TEST_DATABASE_URL = "..."`). Sem a variável, os testes usam o banco do `secrets.toml` em schema temporário, bem mais lento.
 
@@ -76,16 +76,16 @@ Saldo por produto, histórico de movimentos e inventário por contagem, só para
 
 ## Caixa
 
-Abertura com fundo inicial, suprimento, sangria, conferência do esperado e fechamento com valor contado e diferença, para gestor e operador (menu *Caixa*). O terminal aceita uma única sessão aberta e sessão fechada rejeita novos movimentos. O serviço também expõe o contrato que a venda usa para lançar o dinheiro da gaveta. Regras em [docs/caixa.md](docs/caixa.md).
+Abertura com fundo inicial, suprimento, sangria, conferência do esperado e fechamento com valor contado e diferença, para gestor e operador (menu *Caixa*). A tela traz os totais do turno por meio de pagamento, inclusive para o operador, embora o histórico de vendas dele mostre só as próprias. O terminal aceita uma única sessão aberta e sessão fechada rejeita novos movimentos. O serviço também expõe o contrato que a venda usa para lançar o dinheiro da gaveta. Regras em [docs/caixa.md](docs/caixa.md).
 
 ## Compras
 
-Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e cancelamento, só para o gestor (menu *Compras*). A lista de compras filtra por fornecedor e situação e abre o detalhe ao clicar na linha. Receber soma no estoque, atualiza o custo do produto e gera a conta a pagar na mesma transação. Regras em [docs/compras.md](docs/compras.md).
+Pedido ao fornecedor aberto já com os itens e o custo de cada um, recebimento e cancelamento, só para o gestor (menu *Compras*). A lista de compras filtra por fornecedor e situação e abre o detalhe pelo botão *Abrir* da linha. Receber soma no estoque, atualiza o custo do produto e gera a conta a pagar na mesma transação. Regras em [docs/compras.md](docs/compras.md).
 
 ## Vendas
 
-Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro. A aba *Orçamentos e pedidos* cria, lista, cancela e converte documentos em venda pelo caixa aberto, com o preço cotado preservado e o vínculo guardado; criar um documento não mexe em estoque nem financeiro e a conversão acontece uma única vez. Regras em [docs/vendas.md](docs/vendas.md).
+Balcão com busca por nome, código ou código de barras, carrinho, pagamento em dinheiro, Pix ou cartão, troco, comprovante e histórico, para gestor e operador (menu *Vendas*). A venda grava itens com preço e custo históricos, saída de estoque, entrada na gaveta (só dinheiro) e o título a receber na mesma transação, e reenviar a mesma venda não duplica nada. O histórico mostra ao gestor as vendas de todos; o operador vê só as que ele fez, e o comprovante é aberto escolhendo a venda na lista *Ver comprovante*. O gestor cancela a venda no turno em que ela ocorreu, com motivo, e o sistema repõe o estoque e reverte gaveta e financeiro (título já liquidado exige confirmar que o valor foi devolvido). A aba *Orçamentos e pedidos* cria, lista, cancela e converte documentos em venda pelo caixa aberto, com o preço cotado preservado (a venda direta usa o preço vigente do cadastro) e o vínculo guardado; criar um documento não mexe em estoque nem financeiro e a conversão acontece uma única vez. Regras em [docs/vendas.md](docs/vendas.md).
 
 ## Financeiro
 
-Painel com **Total a pagar** e **Total a receber** (vencidos em destaque, por fornecedor e por cliente), pendências com baixa manual e trilha até a compra ou venda de origem, fluxo realizado por data da baixa, lançamento de despesa e receita avulsa, categorias e a conferência da gaveta, separada do fluxo (menu *Financeiro*, só gestor). Pedido de compra ainda não recebido aparece à parte e não é dívida. Regras em [docs/financeiro.md](docs/financeiro.md).
+Painel com **Total a pagar** e **Total a receber** (vencidos em destaque, por fornecedor e por cliente), pendências com baixa manual (botão *Abrir* na linha) e trilha até a compra ou venda de origem, fluxo realizado por data da baixa, lançamento de despesa e receita avulsa, categorias e a conferência da gaveta, separada do fluxo (menu *Financeiro*, só gestor). Pedido de compra ainda não recebido aparece à parte e não é dívida. Regras em [docs/financeiro.md](docs/financeiro.md).
