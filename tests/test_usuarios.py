@@ -64,7 +64,7 @@ def test_email_duplicado_no_pre_cadastro(banco):
 def test_operador_nao_usa_funcoes_de_gestao(banco):
     _, op = gestor_e_operador()
     with banco() as conn:
-        for funcao in (Funcao.USUARIOS, Funcao.COMPRAS, Funcao.CADASTROS, Funcao.CANCELAR_VENDA, Funcao.FINANCEIRO):
+        for funcao in (Funcao.USUARIOS, Funcao.COMPRAS, Funcao.CADASTROS, Funcao.CANCELAR_VENDA, Funcao.HISTORICO_VENDAS, Funcao.FINANCEIRO):
             with pytest.raises(AcessoNegado):
                 permissoes.exigir(conn, op.id, funcao)
         for funcao in (Funcao.CAIXA, Funcao.VENDA, Funcao.CONSULTA_PDV):

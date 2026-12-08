@@ -69,7 +69,7 @@ def com_cliente(conn, pedido_id: int) -> dict | None:
     ).fetchone()
 
 
-def listar(conn, status: str | None = None, tipo: str | None = None, limite: int = 200) -> list[dict]:
+def listar(conn, status: str | None = None, tipo: str | None = None, limite: int = 200, criado_por: int | None = None) -> list[dict]:
     return conn.execute(
         f"""
         SELECT p.id, p.tipo, p.status, p.criado_em, p.cliente_id, c.nome AS cliente_nome, {_TOTAL} AS total,
@@ -77,8 +77,9 @@ def listar(conn, status: str | None = None, tipo: str | None = None, limite: int
         FROM pedido p LEFT JOIN cliente c ON c.id = p.cliente_id
         WHERE (%(status)s::text IS NULL OR p.status = %(status)s)
           AND (%(tipo)s::text IS NULL OR p.tipo = %(tipo)s)
+          AND (%(criado_por)s::bigint IS NULL OR p.criado_por = %(criado_por)s)
         ORDER BY p.criado_em DESC, p.id DESC
         LIMIT %(limite)s
         """,
-        {"status": status, "tipo": tipo, "limite": limite},
+        {"status": status, "tipo": tipo, "limite": limite, "criado_por": criado_por},
     ).fetchall()

@@ -17,7 +17,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from kaxa import db, permissoes, relogio, validacao
-from kaxa.erros import RegraDeNegocio
+from kaxa.erros import AcessoNegado, RegraDeNegocio
 from kaxa.permissoes import Funcao
 from kaxa.repositories import financeiro as repo_financeiro
 from kaxa.repositories import parceiros as repo_parceiros
@@ -267,10 +267,14 @@ def buscar_produtos(ator_id: int, busca: str, limite: int = 20) -> list[dict]:
 
 
 def obter(ator_id: int, venda_id: int) -> dict:
-    """A venda completa (comprovante): itens, pagamento, troco, título e, se houver, o cancelamento."""
+    """A venda completa (comprovante): itens, pagamento, troco, título e, se houver, o cancelamento.
+    O operador só abre as vendas que ele mesmo fez; o gestor abre qualquer uma."""
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
-        return _detalhe(conn, venda_id)
+        usuario = permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        venda = _detalhe(conn, venda_id)
+        if venda["criado_por"] != usuario["id"] and not permissoes.perfil_pode(usuario["perfil"], Funcao.HISTORICO_VENDAS):
+            raise AcessoNegado("Você só pode ver as vendas que você mesmo fez.")
+        return venda
 
 
 def _limites(inicio, fim) -> tuple:
@@ -286,12 +290,13 @@ def _limites(inicio, fim) -> tuple:
 
 
 def listar(ator_id: int, inicio=None, fim=None, sessao_id: int | None = None, status: str | None = None, limite: int = 200) -> list[dict]:
-    """Histórico, da mais recente para a mais antiga. `inicio` e `fim` são dias (inclusivos)."""
+    """Histórico de todas as vendas (só gestor), da mais recente para a mais antiga. `inicio` e `fim` são
+    dias (inclusivos)."""
     if status is not None and status not in STATUS:
         raise RegraDeNegocio("Situação de venda inválida.")
     ini, fim_ = _limites(inicio, fim)
     with db.transacao() as conn:
-        permissoes.exigir(conn, ator_id, Funcao.VENDA)
+        permissoes.exigir(conn, ator_id, Funcao.HISTORICO_VENDAS)
         return repo.listar(conn, ini, fim_, sessao_id, status, limite)
 
 
